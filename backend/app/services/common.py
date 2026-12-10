@@ -34,10 +34,10 @@ def is_supervisor(user: User) -> bool:
     return user.role == "supervisor"
 
 
-def lock_shifts(db: Session) -> None:
-    """Serialize shift start/end so two shifts can't be active at once.
+def lock_shifts(db: Session, org_id: int) -> None:
+    """Serialize shift start/end within one organization, so it can't get two active shifts.
 
     Held until the transaction ends. No-op on non-Postgres databases (tests).
     """
     if db.get_bind().dialect.name == "postgresql":
-        db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": SHIFT_LOCK_KEY})
+        db.execute(text("SELECT pg_advisory_xact_lock(:key, :org)"), {"key": SHIFT_LOCK_KEY, "org": org_id})

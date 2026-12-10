@@ -24,6 +24,11 @@ Today that information lives in verbal handovers, notebooks, group chats and spr
 
 A shift change never closes a task. Every task keeps a full history of who created it, who changed it, and when.
 
+**For real customers:**
+- **Sign up.** A manager creates an account for their business (a hotel, hospital, warehouse...) and becomes its first supervisor. Each organization's staff, tasks and handoffs are kept completely separate.
+- **Add staff.** Supervisors add people from the Team page with a temporary password. Staff change it from their profile menu.
+- **Forgot password.** A one-time link by email that expires after an hour. A wrong or old password is always refused.
+
 **Extras beyond the proposal:**
 - **Handoff notes.** The supervisor ending a shift can leave a message ("VIP arrives at 2 AM"), shown at the top of the next shift's handoff.
 - **Insights.** Live numbers: unfinished and high-priority work, tasks stuck across 2 or more shifts, who's carrying the most, average time to fix, and how fast handoffs get read.
@@ -49,8 +54,9 @@ A shift change never closes a task. Every task keeps a full history of who creat
 | Login (password hashing + JWT) and supervisor/employee roles | ✅ Done |
 | Backend API | ✅ Done |
 | Frontend, connected to the backend | ✅ Done |
+| Sign-up per organization, separate data per customer, password reset by email | ✅ Done |
 | Extras: handoff notes, Insights page, live updates, printable handoff report | ✅ Done |
-| Tests: 53 pytest tests, 64 database checks, 7 manual browser checks | ✅ All passing |
+| Tests: 60 pytest tests, 74 database checks, 7 manual browser checks | ✅ All passing |
 | Continuous integration (GitHub Actions) | ✅ Done |
 | Deployment: the whole app in Docker with one command | ✅ Done |
 
@@ -78,15 +84,16 @@ Edit `.env` and set your own password, then start everything:
 docker compose up -d --build
 ```
 
-This starts three containers:
+This starts four containers:
 
 | Container | Address | What it is |
 |---|---|---|
 | `web` | **http://localhost:3000** | The app. nginx serves the built React files and forwards API requests to `api`. |
 | `api` | http://localhost:8000 (`/docs` for the interactive API page) | FastAPI |
 | `db` | localhost:5432 | PostgreSQL 17, loaded with hotel demo data, including the Room 312 task |
+| `mailpit` | http://localhost:8025 | A test inbox. It catches every email the app sends (password reset links), so nothing reaches real inboxes. |
 
-Open **http://localhost:3000** and pick a demo account. There are 9 staff across the Morning, Evening and Night shifts, with one supervisor per shift (Maria, Daniel and Sofia). Every demo password is `password123`. For how to connect, reset and test the database, see the [database guide](database/README.md).
+Open **http://localhost:3000** and pick a demo account. There are 9 staff across the Morning, Evening and Night shifts, with one supervisor per shift (Maria, Daniel and Sofia). Every demo password is `password123`. Or click **Create an account for your team** to sign up your own organization, which starts empty. For how to connect, reset and test the database, see the [database guide](database/README.md).
 
 To reset to fresh demo data (do this right before a demo, so the times look current):
 
@@ -100,7 +107,13 @@ docker compose up -d
 
 **Changing the frontend?** Run `cd frontend && npm install && npm run dev` for a dev server at http://localhost:5173 that reloads as you edit. It uses the API on port 8000.
 
-**Using it for real staff?** In `.env`, set `APP_ENV=production`, a long random `JWT_SECRET`, and `DEMO_ACCOUNTS=false` (hides the demo accounts on the sign-in page), then rebuild with `docker compose up -d --build`.
+**Using it for real customers?** In `.env`:
+- set `APP_ENV=production` and a long random `JWT_SECRET`
+- set `DEMO_ACCOUNTS=false` to hide the demo accounts on the sign-in page
+- set `APP_URL` to the address people open
+- set the `SMTP_*` settings to a real email provider, such as SendGrid or Amazon SES, so reset emails reach real inboxes
+
+Then rebuild with `docker compose up -d --build`.
 
 ## Repository layout
 

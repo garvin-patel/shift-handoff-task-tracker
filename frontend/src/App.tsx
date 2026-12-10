@@ -5,7 +5,10 @@ import { ToastProvider } from "./components/Toast";
 import Handoff from "./pages/Handoff";
 import HandoffReport from "./pages/HandoffReport";
 import Insights from "./pages/Insights";
+import ForgotPassword from "./pages/ForgotPassword";
 import Login from "./pages/Login";
+import ResetPassword from "./pages/ResetPassword";
+import Signup from "./pages/Signup";
 import TaskDetail from "./pages/TaskDetail";
 import Tasks from "./pages/Tasks";
 import Team from "./pages/Team";
@@ -17,6 +20,9 @@ export default function App() {
         <HashRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/handoffs/:id/report" element={<RequireAuth><HandoffReport /></RequireAuth>} />
             <Route element={<RequireAuth><Layout /></RequireAuth>}>
               <Route path="/" element={<Tasks />} />

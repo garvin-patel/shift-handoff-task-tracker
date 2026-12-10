@@ -8,6 +8,6 @@ router = APIRouter(prefix="/reports", tags=["reports"])
 
 
 @router.get("/insights", response_model=Insights)
-def insights(db: DbSession, _: CurrentUser):
+def insights(db: DbSession, user: CurrentUser):
     """Live numbers for the Insights page: open work, tasks stuck across shifts, and handoff speed."""
-    return svc.insights(db)
+    return svc.insights(db, user.org_id)

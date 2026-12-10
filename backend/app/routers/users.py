@@ -28,12 +28,12 @@ def change_my_password(data: PasswordChange, db: DbSession, user: CurrentUser):
 @router.get("", response_model=list[UserOut])
 def list_users(
     db: DbSession,
-    _: CurrentUser,
+    user: CurrentUser,
     department: str | None = None,
     role: str | None = None,
 ):
-    """List users, e.g. to fill an "assign to" dropdown."""
-    stmt = select(User).order_by(User.name)
+    """List the staff in your organization, e.g. to fill an "assign to" dropdown."""
+    stmt = select(User).where(User.org_id == user.org_id).order_by(User.name)
     if department:
         stmt = stmt.where(User.department.ilike(department))
     if role:
@@ -42,15 +42,15 @@ def list_users(
 
 
 @router.get("/{user_id}", response_model=UserOut)
-def get_user(user_id: int, db: DbSession, _: CurrentUser):
+def get_user(user_id: int, db: DbSession, me: CurrentUser):
     user = db.get(User, user_id)
-    if user is None:
+    if user is None or user.org_id != me.org_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User {user_id} not found")
     return UserOut.model_validate(user)
 
 
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def create_user_as_supervisor(data: UserCreate, db: DbSession, _: Supervisor):
-    """Supervisors add staff: name, work email (used to sign in), a temporary password, role,
-    department and usual shift."""
-    return UserOut.model_validate(create_user(db, data, role=data.role.value))
+def create_user_as_supervisor(data: UserCreate, db: DbSession, me: Supervisor):
+    """Supervisors add staff to their own organization: name, work email (used to sign in),
+    a temporary password, role, department and usual shift."""
+    return UserOut.model_validate(create_user(db, data, role=data.role.value, org_id=me.org_id))

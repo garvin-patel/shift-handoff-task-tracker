@@ -17,6 +17,7 @@ export default function Layout() {
 
 function Shell() {
   const { shift, incoming, refresh, lastSync } = useAppData();
+  const { user } = useAuth();
   const { pathname } = useLocation();
   const [changingPassword, setChangingPassword] = useState(false);
   const handoffWaiting = !!incoming && !incoming.acknowledged_at;
@@ -42,6 +43,7 @@ function Shell() {
     <div className="shell">
       <aside className="sidebar">
         <NavLink to="/" className="brand"><Logo /><span>Shift Handoff</span></NavLink>
+        <div className="org-name" title="Your organization">{user!.organization_name}</div>
         <nav className="nav" aria-label="Main">{links}</nav>
         <div className="sidebar-foot">
           <div className={`shift-status ${shift ? "is-live" : ""}`}>

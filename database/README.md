@@ -2,23 +2,38 @@
 
 PostgreSQL 17, running in Docker. The tables are defined in [`01_schema.sql`](01_schema.sql) and the demo data is in [`02_seed.sql`](02_seed.sql).
 
-## The 6 tables
+## The 8 tables
 
 | Table | What it's for |
 |---|---|
+| `organizations` | Each customer: one hotel (or hospital, warehouse...). It's created when someone signs up. Every user, shift, task and handoff below has an `org_id`, and the app only shows people the rows of their own organization. |
 | `users` | Everyone who logs in. `role` is `employee` or `supervisor`, `department` is e.g. Front Desk or Maintenance, and `usual_shift` is the shift they normally work. |
-| `shifts` | A block of work time, such as "Evening". `ended_at` is empty while the shift is still going. Only one shift can be going at a time. |
+| `shifts` | A block of work time, such as "Evening". `ended_at` is empty while the shift is still going. Each organization can have only one shift going at a time. |
 | `tasks` | A piece of work: title, priority, status, who it's assigned to, and which shift created it. |
 | `task_events` | A task's history. A new row is added every time something about a task changes; old rows are never edited. |
 | `handoffs` | One shift handing over to the next. Each shift can be handed off only once. |
 | `handoff_tasks` | Which tasks were included in a handoff. |
+| `password_reset_tokens` | "Forgot password" links. Only a SHA-256 hash of each link's secret is stored. A link expires after an hour and works once. |
 
 ## How they connect
 
 ```mermaid
 erDiagram
+    organizations {
+        int id PK
+        text name
+        timestamptz created_at
+    }
+    password_reset_tokens {
+        int id PK
+        int user_id FK
+        text token_hash UK
+        timestamptz expires_at
+        timestamptz used_at
+    }
     users {
         int id PK
+        int org_id FK
         text name
         text email UK
         text password_hash
@@ -71,6 +86,11 @@ erDiagram
         int task_id PK, FK
     }
 
+    organizations ||--o{ users    : "employs"
+    organizations ||--o{ shifts   : "runs"
+    organizations ||--o{ tasks    : "owns"
+    organizations ||--o{ handoffs : "owns"
+    users  ||--o{ password_reset_tokens : "asks to reset"
     users  |o--o{ shifts        : "starts"
     users  ||--o{ tasks         : "creates"
     users  |o--o{ tasks         : "is assigned"
@@ -83,6 +103,8 @@ erDiagram
     handoffs ||--o{ handoff_tasks : "contains"
     tasks    ||--o{ handoff_tasks : "included in"
 ```
+
+`shifts`, `tasks` and `handoffs` also have an `org_id` column (left out of the boxes above to keep them short).
 
 How to read the lines: `||` means exactly one, `|o` means zero or one, and `o{` means zero or more. For example, every task has exactly one creator, but may have no assigned user.
 
@@ -104,7 +126,10 @@ The database also enforces these rules:
 | Rule | Example that is rejected |
 |---|---|
 | Emails are unique, ignoring capitalization | `Maria.Lopez@example.com` when `maria.lopez@example.com` already exists |
-| Only one shift can be active at a time | Starting a shift while another has no `ended_at` |
+| Only one shift per organization can be active at a time | Starting a shift while another in the same organization has no `ended_at` |
+| Every user, shift, task and handoff belongs to an organization | `org_id` empty, or pointing at an organization that doesn't exist |
+| An organization needs a name | A blank name |
+| A reset link expires after it's created, and can't be stored twice | `expires_at` earlier than `created_at`; the same `token_hash` twice |
 | A shift can't end before it starts | `ended_at` earlier than `started_at` |
 | A shift can't hand off to itself | `to_shift_id` equal to `from_shift_id` |
 | A shift can be handed off only once | A second `handoffs` row with the same `from_shift_id` |
@@ -190,6 +215,7 @@ Every line should say `PASS`. The tests don't change any data.
 
 | Table | What's in it |
 |---|---|
+| `organizations` | 1 customer: Grand Harbor Hotel. Everything below belongs to it. Sign up at `/#/signup` to create a second one and see that the two never see each other's data. |
 | `users` | 9 staff, one supervisor per shift. Morning: Maria Lopez (supervisor), Aisha Khan, Tom Nguyen. Evening: Daniel Brooks (supervisor), James Carter, Priya Shah, Marcus Reed. Night: Sofia Rossi (supervisor), Leo Park. |
 | `shifts` | Evening (yesterday, ended), Morning (today, ended), and Evening (today, started 1 hour ago and still going) |
 | `tasks` | 6 hotel tasks, including "Room 312 AC broken" |

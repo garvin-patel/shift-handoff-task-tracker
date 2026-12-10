@@ -22,12 +22,12 @@ def _brief(t: Task) -> dict:
     return {"id": t.id, "title": t.title, "priority": t.priority, "status": t.status, "created_at": t.created_at}
 
 
-def insights(db: Session) -> dict:
+def insights(db: Session, org_id: int) -> dict:
     now = utcnow()
     day_ago = now - timedelta(hours=24)
     week_ago = now - timedelta(days=7)
 
-    tasks = list(db.scalars(select(Task).options(selectinload(Task.assignee))))
+    tasks = list(db.scalars(select(Task).where(Task.org_id == org_id).options(selectinload(Task.assignee))))
     status = Counter(t.status for t in tasks)
     unfinished = [t for t in tasks if t.status != "completed"]
 
@@ -39,14 +39,19 @@ def insights(db: Session) -> dict:
 
     # How many handoffs each unfinished task has been part of.
     times = dict(
-        db.execute(select(handoff_tasks.c.task_id, func.count()).group_by(handoff_tasks.c.task_id)).all()
+        db.execute(
+            select(handoff_tasks.c.task_id, func.count())
+            .join(Task, Task.id == handoff_tasks.c.task_id)
+            .where(Task.org_id == org_id)
+            .group_by(handoff_tasks.c.task_id)
+        ).all()
     )
     carried = sorted(
         (t for t in unfinished if times.get(t.id, 0) >= 2),
         key=lambda t: (-times[t.id], t.id),
     )
 
-    handoffs = list(db.scalars(select(Handoff).options(selectinload(Handoff.from_shift), selectinload(Handoff.tasks))
+    handoffs = list(db.scalars(select(Handoff).where(Handoff.org_id == org_id).options(selectinload(Handoff.from_shift), selectinload(Handoff.tasks))
                                .order_by(Handoff.created_at.desc(), Handoff.id.desc())))
     acked = [h for h in handoffs if h.acknowledged_at]
     avg_ack = (

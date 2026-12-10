@@ -8,6 +8,10 @@ Every change is recorded in task_events. Actions used (matching the seed data):
   priority_changed  old/new_value = priorities
   title_changed / description_changed
   comment           new_value = note text
+
+Tasks are always looked up within the caller's organization. A task from another
+organization is reported as "not found", and only people in the same organization
+can be assigned.
 """
 
 from sqlalchemy import case, or_, select
@@ -36,28 +40,28 @@ def _log(db: Session, task: Task, actor: User, action: str, old=None, new=None) 
     return True
 
 
-def _get_user(db: Session, user_id: int) -> User:
+def _get_user(db: Session, org_id: int, user_id: int) -> User:
     user = db.get(User, user_id)
-    if user is None:
+    if user is None or user.org_id != org_id:
         raise bad_request(f"User {user_id} does not exist")
     return user
 
 
-def load_task(db: Session, task_id: int, *, with_events: bool = False) -> Task:
+def load_task(db: Session, org_id: int, task_id: int, *, with_events: bool = False) -> Task:
     options = list(_TASK_LOAD)
     if with_events:
         options.append(selectinload(Task.events).selectinload(TaskEvent.user))
     task = db.scalar(
-        select(Task).where(Task.id == task_id).options(*options).execution_options(populate_existing=True)
+        select(Task).where(Task.id == task_id, Task.org_id == org_id).options(*options).execution_options(populate_existing=True)
     )
     if task is None:
         raise not_found("Task", task_id)
     return task
 
 
-def _lock_task(db: Session, task_id: int) -> Task:
+def _lock_task(db: Session, org_id: int, task_id: int) -> Task:
     task = db.get(Task, task_id, with_for_update=True)
-    if task is None:
+    if task is None or task.org_id != org_id:
         raise not_found("Task", task_id)
     return task
 
@@ -73,6 +77,7 @@ def handoff_ids_for_task(db: Session, task_id: int) -> list[int]:
 
 def list_tasks(
     db: Session,
+    org_id: int,
     *,
     status: list[TaskStatus] | None = None,
     priority: str | None = None,
@@ -85,7 +90,7 @@ def list_tasks(
     limit: int = 50,
     offset: int = 0,
 ) -> list[Task]:
-    stmt = select(Task).options(*_TASK_LOAD)
+    stmt = select(Task).where(Task.org_id == org_id).options(*_TASK_LOAD)
     if status:
         stmt = stmt.where(Task.status.in_([s.value for s in status]))
     if priority:
@@ -115,11 +120,12 @@ def create_task(db: Session, data: TaskCreate, actor: User) -> Task:
     # Employees can route a task to a department; only supervisors pick the person.
     if data.assigned_user_id is not None and not is_supervisor(actor):
         raise forbidden("Only supervisors can assign a task to a person")
-    assignee = _get_user(db, data.assigned_user_id) if data.assigned_user_id is not None else None
+    assignee = _get_user(db, actor.org_id, data.assigned_user_id) if data.assigned_user_id is not None else None
     department = data.assigned_department or (assignee.department if assignee else None)
-    shift = get_active_shift(db)
+    shift = get_active_shift(db, actor.org_id)
 
     task = Task(
+        org_id=actor.org_id,
         title=data.title.strip(),
         description=data.description,
         priority=data.priority.value,
@@ -136,11 +142,11 @@ def create_task(db: Session, data: TaskCreate, actor: User) -> Task:
     if assignee:
         _log(db, task, actor, "assigned", new=assignee.id)
     db.commit()
-    return load_task(db, task.id)
+    return load_task(db, actor.org_id, task.id)
 
 
 def update_task(db: Session, task_id: int, data: TaskUpdate, actor: User) -> Task:
-    task = _lock_task(db, task_id)
+    task = _lock_task(db, actor.org_id, task_id)
     fields = data.model_fields_set
     changed = False
 
@@ -172,12 +178,12 @@ def update_task(db: Session, task_id: int, data: TaskUpdate, actor: User) -> Tas
     if changed:
         task.updated_at = utcnow()
     db.commit()
-    return load_task(db, task_id)
+    return load_task(db, actor.org_id, task_id)
 
 
 def assign_task(db: Session, task_id: int, data: TaskAssign, actor: User) -> Task:
-    task = _lock_task(db, task_id)
-    assignee = _get_user(db, data.assigned_user_id) if data.assigned_user_id is not None else None
+    task = _lock_task(db, actor.org_id, task_id)
+    assignee = _get_user(db, actor.org_id, data.assigned_user_id) if data.assigned_user_id is not None else None
 
     if "assigned_department" in data.model_fields_set:
         department = data.assigned_department
@@ -198,11 +204,11 @@ def assign_task(db: Session, task_id: int, data: TaskAssign, actor: User) -> Tas
     if changed:
         task.updated_at = utcnow()
     db.commit()
-    return load_task(db, task_id)
+    return load_task(db, actor.org_id, task_id)
 
 
 def change_status(db: Session, task_id: int, new_status: TaskStatus, actor: User, comment: str | None) -> Task:
-    task = _lock_task(db, task_id)
+    task = _lock_task(db, actor.org_id, task_id)
     now = utcnow()
     changed = False
 
@@ -220,11 +226,11 @@ def change_status(db: Session, task_id: int, new_status: TaskStatus, actor: User
     if changed:
         task.updated_at = now
     db.commit()
-    return load_task(db, task_id)
+    return load_task(db, actor.org_id, task_id)
 
 
 def add_comment(db: Session, task_id: int, text: str, actor: User) -> TaskEvent:
-    task = _lock_task(db, task_id)
+    task = _lock_task(db, actor.org_id, task_id)
     if not text.strip():
         raise bad_request("Comment cannot be empty")
     event = TaskEvent(task_id=task.id, user_id=actor.id, action="comment", new_value=text.strip())
@@ -235,8 +241,9 @@ def add_comment(db: Session, task_id: int, text: str, actor: User) -> TaskEvent:
     return event
 
 
-def list_events(db: Session, task_id: int) -> list[TaskEvent]:
-    if db.get(Task, task_id) is None:
+def list_events(db: Session, org_id: int, task_id: int) -> list[TaskEvent]:
+    task = db.get(Task, task_id)
+    if task is None or task.org_id != org_id:
         raise not_found("Task", task_id)
     stmt = (
         select(TaskEvent)

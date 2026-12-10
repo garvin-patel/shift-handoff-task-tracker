@@ -18,7 +18,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import get_db
 from app.main import app
-from app.models import Base, User
+from app.models import Base, Organization, User
 from app.security import hash_password
 
 SCHEMA_SQL = Path(__file__).resolve().parents[2] / "database" / "01_schema.sql"
@@ -64,17 +64,37 @@ def client(session_factory):
 
 
 @pytest.fixture
-def make_user(client, session_factory):
+def make_org(session_factory):
+    """Create an organization and return its id."""
+
+    def _make(name="Test Hotel"):
+        with session_factory() as db:
+            org = Organization(name=name)
+            db.add(org)
+            db.commit()
+            return org.id
+
+    return _make
+
+
+@pytest.fixture
+def make_user(client, session_factory, make_org):
     """Create a user, log in, and return (user_json, auth_headers).
 
-    Users are added straight to the database because there is no self-registration.
+    Users are added straight to the database. Unless org_id is given, everyone goes into
+    one shared test organization, like coworkers at the same hotel.
     """
     counter = iter(range(1, 10_000))
+    default_org = []
 
-    def _make(name="Test User", department="Front Desk", password="password123", role="employee"):
+    def _make(name="Test User", department="Front Desk", password="password123", role="employee", org_id=None):
+        if org_id is None:
+            if not default_org:
+                default_org.append(make_org())
+            org_id = default_org[0]
         email = f"user{next(counter)}@example.com"
         with session_factory() as db:
-            db.add(User(name=name, email=email, password_hash=hash_password(password), role=role, department=department))
+            db.add(User(org_id=org_id, name=name, email=email, password_hash=hash_password(password), role=role, department=department))
             db.commit()
         r = client.post("/auth/login", json={"email": email, "password": password})
         assert r.status_code == 200, r.text

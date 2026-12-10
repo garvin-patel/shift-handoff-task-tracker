@@ -1,5 +1,15 @@
+-- Each customer (a hotel, hospital, warehouse...) is one organization.
+-- Every user, shift, task and handoff belongs to exactly one, and the app only
+-- ever shows people the rows of their own organization.
+CREATE TABLE organizations (
+    id          SERIAL PRIMARY KEY,
+    name        TEXT NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 100),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE users (
     id             SERIAL PRIMARY KEY,
+    org_id         INTEGER NOT NULL REFERENCES organizations(id),
     name           TEXT NOT NULL,
     email          TEXT NOT NULL UNIQUE,
     password_hash  TEXT NOT NULL,
@@ -13,8 +23,9 @@ CREATE TABLE users (
 -- Emails are unique regardless of capitalization (Maria@... and maria@... are the same person).
 CREATE UNIQUE INDEX users_email_lower_key ON users (lower(email));
 
- CREATE TABLE shifts (
+CREATE TABLE shifts (
   id          SERIAL PRIMARY KEY,
+  org_id      INTEGER NOT NULL REFERENCES organizations(id),
   name        TEXT NOT NULL,
   started_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   ended_at    TIMESTAMPTZ,
@@ -22,11 +33,12 @@ CREATE UNIQUE INDEX users_email_lower_key ON users (lower(email));
   CONSTRAINT shifts_ends_after_start CHECK (ended_at IS NULL OR ended_at >= started_at)
 );
 
--- Only one shift can be active (not ended) at a time.
-CREATE UNIQUE INDEX shifts_one_active ON shifts ((true)) WHERE ended_at IS NULL;
+-- Each organization can have only one active (not ended) shift at a time.
+CREATE UNIQUE INDEX shifts_one_active ON shifts (org_id) WHERE ended_at IS NULL;
 
 CREATE TABLE tasks (
   id                  SERIAL PRIMARY KEY,
+  org_id              INTEGER NOT NULL REFERENCES organizations(id),
   title               TEXT NOT NULL,
   description         TEXT,
   priority            TEXT NOT NULL DEFAULT 'medium'
@@ -54,6 +66,7 @@ CREATE TABLE task_events (
 
 CREATE TABLE handoffs (
   id               SERIAL PRIMARY KEY,
+  org_id           INTEGER NOT NULL REFERENCES organizations(id),
   from_shift_id    INTEGER NOT NULL UNIQUE REFERENCES shifts(id),
   to_shift_id      INTEGER REFERENCES shifts(id),
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -70,7 +83,24 @@ CREATE TABLE handoff_tasks (
   PRIMARY KEY (handoff_id, task_id)
 );
 
+-- "Forgot password" links. Only a hash of the token is stored, so a database leak
+-- doesn't give anyone a working link. Each link works once and expires.
+CREATE TABLE password_reset_tokens (
+  id          SERIAL PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id),
+  token_hash  TEXT NOT NULL UNIQUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at  TIMESTAMPTZ NOT NULL,
+  used_at     TIMESTAMPTZ,
+  CONSTRAINT reset_expires_after_created CHECK (expires_at > created_at)
+);
+
 -- Indexes for the lookups the app does most often.
+CREATE INDEX users_org_id_idx             ON users (org_id);
+CREATE INDEX shifts_org_id_idx            ON shifts (org_id);
+CREATE INDEX tasks_org_id_idx             ON tasks (org_id);
+CREATE INDEX handoffs_org_id_idx          ON handoffs (org_id);
+CREATE INDEX password_reset_user_id_idx   ON password_reset_tokens (user_id);
 CREATE INDEX tasks_status_idx             ON tasks (status);
 CREATE INDEX tasks_assigned_user_id_idx   ON tasks (assigned_user_id);
 CREATE INDEX tasks_created_in_shift_idx   ON tasks (created_in_shift);

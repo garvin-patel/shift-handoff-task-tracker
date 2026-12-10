@@ -26,46 +26,50 @@ LANGUAGE sql STABLE AS $$
          + day_offset * interval '1 day' + clock::interval
 $$;
 
-INSERT INTO users (id, name, email, password_hash, role, department, usual_shift, created_at) VALUES
-  (1, 'Maria Lopez',   'maria.lopez@example.com',   '$2b$12$TvL.MlvbnLiSXavKzsygPO/CKnDpxsBDVX36CLGL2atlU7ZfbIPsK', 'supervisor', 'Front Desk',   'Morning', pg_temp.at(-28, '09:00')),
-  (2, 'James Carter',  'james.carter@example.com',  '$2b$12$/1JpgSnBFkgSkvsnSMGNd.l2weDUtnMbzQ2T1yZpxnD54eEqRK0xG', 'employee',   'Front Desk',   'Evening', pg_temp.at(-28, '09:05')),
-  (3, 'Priya Shah',    'priya.shah@example.com',    '$2b$12$8cw/qMpr81ehTKnzSse/HOxKlpaeNvH78TunV8hca2iDqwdqIpAm6', 'employee',   'Housekeeping', 'Evening', pg_temp.at(-28, '09:10')),
-  (4, 'Marcus Reed',   'marcus.reed@example.com',   '$2b$12$hXQlAX9PQmirkl24Ai3WlucjZSXjac1Z2Kzhgww2VtwaAhWtv3jMO', 'employee',   'Maintenance',  'Evening', pg_temp.at(-28, '09:15')),
-  (5, 'Daniel Brooks', 'daniel.brooks@example.com', '$2b$12$u6d1m.Y8KM.DaqawK5g0/uhNElG7POtBDGIqNpKWSwOvu1C/.qNJy', 'supervisor', 'Front Desk',   'Evening', pg_temp.at(-28, '09:20')),
-  (6, 'Aisha Khan',    'aisha.khan@example.com',    '$2b$12$DmaYaqmKOpI/Ul92bOuXb.SGr0pGYje0CNN1YtEvTIKWekIJDF10u', 'employee',   'Housekeeping', 'Morning', pg_temp.at(-28, '09:25')),
-  (7, 'Tom Nguyen',    'tom.nguyen@example.com',    '$2b$12$GtS7F2SqsFW0uxz2QJ2ogOZMMfIvPTHY9biDp/sl.viervW9vHdce', 'employee',   'Maintenance',  'Morning', pg_temp.at(-28, '09:30')),
-  (8, 'Sofia Rossi',   'sofia.rossi@example.com',   '$2b$12$7xCjCD/QScc0KIy7GMLxDeKP1N5DEMINvii.sEN2U.dYSkRucsAxu', 'supervisor', 'Front Desk',   'Night',   pg_temp.at(-28, '09:35')),
-  (9, 'Leo Park',      'leo.park@example.com',      '$2b$12$7U.Z5OoTfe19bxgoDRYHcOOgcRbmT.VZP9qnFNCPSav0JCGWKO25S', 'employee',   'Maintenance',  'Night',   pg_temp.at(-28, '09:40'));
+-- The demo customer.
+INSERT INTO organizations (id, name, created_at) VALUES
+  (1, 'Grand Harbor Hotel', pg_temp.at(-30, '09:00'));
+
+INSERT INTO users (org_id, id, name, email, password_hash, role, department, usual_shift, created_at) VALUES
+  (1, 1, 'Maria Lopez',   'maria.lopez@example.com',   '$2b$12$TvL.MlvbnLiSXavKzsygPO/CKnDpxsBDVX36CLGL2atlU7ZfbIPsK', 'supervisor', 'Front Desk',   'Morning', pg_temp.at(-28, '09:00')),
+  (1, 2, 'James Carter',  'james.carter@example.com',  '$2b$12$/1JpgSnBFkgSkvsnSMGNd.l2weDUtnMbzQ2T1yZpxnD54eEqRK0xG', 'employee',   'Front Desk',   'Evening', pg_temp.at(-28, '09:05')),
+  (1, 3, 'Priya Shah',    'priya.shah@example.com',    '$2b$12$8cw/qMpr81ehTKnzSse/HOxKlpaeNvH78TunV8hca2iDqwdqIpAm6', 'employee',   'Housekeeping', 'Evening', pg_temp.at(-28, '09:10')),
+  (1, 4, 'Marcus Reed',   'marcus.reed@example.com',   '$2b$12$hXQlAX9PQmirkl24Ai3WlucjZSXjac1Z2Kzhgww2VtwaAhWtv3jMO', 'employee',   'Maintenance',  'Evening', pg_temp.at(-28, '09:15')),
+  (1, 5, 'Daniel Brooks', 'daniel.brooks@example.com', '$2b$12$u6d1m.Y8KM.DaqawK5g0/uhNElG7POtBDGIqNpKWSwOvu1C/.qNJy', 'supervisor', 'Front Desk',   'Evening', pg_temp.at(-28, '09:20')),
+  (1, 6, 'Aisha Khan',    'aisha.khan@example.com',    '$2b$12$DmaYaqmKOpI/Ul92bOuXb.SGr0pGYje0CNN1YtEvTIKWekIJDF10u', 'employee',   'Housekeeping', 'Morning', pg_temp.at(-28, '09:25')),
+  (1, 7, 'Tom Nguyen',    'tom.nguyen@example.com',    '$2b$12$GtS7F2SqsFW0uxz2QJ2ogOZMMfIvPTHY9biDp/sl.viervW9vHdce', 'employee',   'Maintenance',  'Morning', pg_temp.at(-28, '09:30')),
+  (1, 8, 'Sofia Rossi',   'sofia.rossi@example.com',   '$2b$12$7xCjCD/QScc0KIy7GMLxDeKP1N5DEMINvii.sEN2U.dYSkRucsAxu', 'supervisor', 'Front Desk',   'Night',   pg_temp.at(-28, '09:35')),
+  (1, 9, 'Leo Park',      'leo.park@example.com',      '$2b$12$7U.Z5OoTfe19bxgoDRYHcOOgcRbmT.VZP9qnFNCPSav0JCGWKO25S', 'employee',   'Maintenance',  'Night',   pg_temp.at(-28, '09:40'));
 
 -- Each shift is started by that shift's supervisor.
-INSERT INTO shifts (id, name, started_at, ended_at, started_by) VALUES
-  (1, 'Evening', pg_temp.at(-1, '15:00'), pg_temp.at(-1, '23:00'), 5),
-  (2, 'Morning', pg_temp.at( 0, '07:00'), pg_temp.at( 0, '15:00'), 1),
-  (3, 'Evening', pg_temp.at( 0, '15:00'), NULL,                    5);
+INSERT INTO shifts (org_id, id, name, started_at, ended_at, started_by) VALUES
+  (1, 1, 'Evening', pg_temp.at(-1, '15:00'), pg_temp.at(-1, '23:00'), 5),
+  (1, 2, 'Morning', pg_temp.at( 0, '07:00'), pg_temp.at( 0, '15:00'), 1),
+  (1, 3, 'Evening', pg_temp.at( 0, '15:00'), NULL,                    5);
 
-INSERT INTO tasks (id, title, description, priority, status, assigned_user_id, assigned_department,
+INSERT INTO tasks (org_id, id, title, description, priority, status, assigned_user_id, assigned_department,
                    created_by, created_in_shift, created_at, updated_at, completed_at) VALUES
-  (1, 'Room 312 AC broken',
+  (1, 1, 'Room 312 AC broken',
       'Guest reports AC blowing warm air. Guest moved to Room 318 for the night.',
       'high', 'in_progress', 4, 'Maintenance', 2, 1,
       pg_temp.at(-1, '18:20'), pg_temp.at(0, '09:30'), NULL),
-  (2, 'Restock towels on 4th floor',
+  (1, 2, 'Restock towels on 4th floor',
       'Linen closet on 4 is empty. Bring up 40 bath towels and 40 hand towels.',
       'medium', 'completed', 3, 'Housekeeping', 5, 1,
       pg_temp.at(-1, '16:00'), pg_temp.at(-1, '17:15'), pg_temp.at(-1, '17:15')),
-  (3, 'Approve late checkout for Room 205',
+  (1, 3, 'Approve late checkout for Room 205',
       'Guest requested checkout at 2 PM instead of 11 AM. Needs approval and an update in the booking system.',
       'low', 'completed', NULL, 'Front Desk', 2, 1,
       pg_temp.at(-1, '20:10'), pg_temp.at(0, '08:15'), pg_temp.at(0, '08:15')),
-  (4, 'Lobby elevator making grinding noise',
+  (1, 4, 'Lobby elevator making grinding noise',
       'Grinding sound between floors 1 and 2. Still running. Call the elevator service company if it gets worse.',
       'high', 'open', 4, 'Maintenance', 2, 1,
       pg_temp.at(-1, '22:15'), pg_temp.at(0, '07:30'), NULL),
-  (5, 'Pool area light flickering',
+  (1, 5, 'Pool area light flickering',
       'Light above the hot tub flickers on and off.',
       'low', 'completed', 7, 'Maintenance', 6, 2,
       pg_temp.at(0, '10:00'), pg_temp.at(0, '11:45'), pg_temp.at(0, '11:45')),
-  (6, 'Prepare welcome amenity for VIP in Room 1010',
+  (1, 6, 'Prepare welcome amenity for VIP in Room 1010',
       'Fruit plate and handwritten card. Guest arrives around 7 PM.',
       'medium', 'open', 3, 'Housekeeping', 5, 3,
       pg_temp.at(0, '15:20'), pg_temp.at(0, '15:20'), NULL);
@@ -105,10 +109,10 @@ INSERT INTO task_events (task_id, user_id, action, old_value, new_value, created
 -- Maria, the morning supervisor, acknowledged it when her shift started.
 -- Morning (shift 2) then hands off to the current Evening (shift 3), acknowledged by Daniel.
 -- Room 312 and the elevator are in both, so the Insights page shows them as stuck across shifts.
-INSERT INTO handoffs (id, from_shift_id, to_shift_id, created_at, acknowledged_by, acknowledged_at, note) VALUES
-  (1, 1, 2, pg_temp.at(-1, '22:55'), 1, pg_temp.at(0, '07:10'),
+INSERT INTO handoffs (org_id, id, from_shift_id, to_shift_id, created_at, acknowledged_by, acknowledged_at, note) VALUES
+  (1, 1, 1, 2, pg_temp.at(-1, '22:55'), 1, pg_temp.at(0, '07:10'),
    'Quiet night overall. The Room 312 guest was moved to 318 and is fine there; Marcus ordered the AC part. Room 205 asked about a late checkout. Please confirm with them by 9 AM.'),
-  (2, 2, 3, pg_temp.at(0, '14:55'), 5, pg_temp.at(0, '15:10'),
+  (1, 2, 2, 3, pg_temp.at(0, '14:55'), 5, pg_temp.at(0, '15:10'),
    'Room 205 late checkout is approved. The AC part for 312 is delayed until this afternoon, so keep the guest in 318 tonight. Elevator is still grinding; call the service company if it gets louder.');
 
 INSERT INTO handoff_tasks (handoff_id, task_id) VALUES
@@ -120,6 +124,7 @@ INSERT INTO handoff_tasks (handoff_id, task_id) VALUES
 
 -- We inserted explicit ids, so move each SERIAL counter past them.
 -- Otherwise the app's first INSERT would try id 1 and fail.
+SELECT setval('organizations_id_seq', (SELECT MAX(id) FROM organizations));
 SELECT setval('users_id_seq',       (SELECT MAX(id) FROM users));
 SELECT setval('shifts_id_seq',      (SELECT MAX(id) FROM shifts));
 SELECT setval('tasks_id_seq',       (SELECT MAX(id) FROM tasks));
