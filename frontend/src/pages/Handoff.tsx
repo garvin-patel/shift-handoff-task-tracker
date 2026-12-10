@@ -176,6 +176,7 @@ function IncomingCard({ handoff: h, busy, onAcknowledge }: { handoff: HandoffT; 
                 <span className="handoff-task-meta">
                   <PriorityTag priority={t.priority} />
                   <StatusPill status={t.status} />
+                  {t.location && <span className="loc"><Icon name="pin" size={12} /> {t.location}</span>}
                   {t.assignee ? <span className="person"><Avatar name={t.assignee.name} size="sm" /> {t.assignee.name}</span> : t.assigned_department && <span className="muted">{t.assigned_department}</span>}
                 </span>
               </Link>

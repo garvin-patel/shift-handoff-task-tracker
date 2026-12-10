@@ -64,7 +64,7 @@ The frontend can read the logged-in user's role from `GET /users/me` to hide but
 cd backend && pytest
 ```
 
-There are 68 tests. `tests/test_routines.py` covers routines, due times, overdue tasks and the CSV export. `tests/test_accounts.py` covers sign-up, keeping organizations apart, and password reset. `tests/test_plan_gaps.py` holds the ones named after test-plan items, and `tests/test_extras.py` covers handoff notes and Insights. Tests use in-memory SQLite by default (one test, `test_4_3_...`, needs Postgres and is skipped there). GitHub Actions runs them on both on every pull request. To run them against real Postgres, point `TEST_DATABASE_URL` at a **throwaway** database. Its schema is dropped and rebuilt from `01_schema.sql` on every test.
+There are 77 tests. `tests/test_notifications.py` covers locations and notifications. `tests/test_routines.py` covers routines, due times, overdue tasks and the CSV export. `tests/test_accounts.py` covers sign-up, keeping organizations apart, and password reset. `tests/test_plan_gaps.py` holds the ones named after test-plan items, and `tests/test_extras.py` covers handoff notes and Insights. Tests use in-memory SQLite by default (one test, `test_4_3_...`, needs Postgres and is skipped there). GitHub Actions runs them on both on every pull request. To run them against real Postgres, point `TEST_DATABASE_URL` at a **throwaway** database. Its schema is dropped and rebuilt from `01_schema.sql` on every test.
 
 ```bash
 docker compose exec db createdb -U shift shift_handoff_test
@@ -81,6 +81,8 @@ TEST_DATABASE_URL=postgresql+psycopg://shift:<password>@localhost:5432/shift_han
 
 
 **Routines.** When a shift starts, every active routine whose `shift_name` matches the shift's name (ignoring case and spaces) becomes a task in that shift, in the same transaction as the shift itself. A unique index on `(routine_id, created_in_shift)` makes sure a routine is never doubled.
+
+**Notifications.** `app/services/notifications.py` decides who hears about what: the assignee when a task is assigned to them, the reporter and assignee when a note is added, the reporter when it's finished, and every supervisor when a shift hands over. Nobody is told about their own actions. Assignments and handoffs are also emailed to people who leave emails on. Emails are queued on the database session and sent only after the change is committed (so a failed change never sends mail), in a background thread (so a slow mail server never slows a request).
 ## Endpoints
 
 Every endpoint except `/auth/*` and `/health` needs `Authorization: Bearer <token>`.
@@ -97,11 +99,12 @@ Every endpoint except `/auth/*` and `/health` needs `Authorization: Bearer <toke
 | GET | `/users/me`, `/users`, `/users/{id}` | Current user; list users (`?department=`, `?role=`) |
 | POST | `/users` | Supervisor only: add a staff member `{name, email, password, role, department, usual_shift}`. The password is a temporary one to hand over. |
 | POST | `/users/me/password` | Change your own password `{current_password, new_password}` |
-| GET | `/tasks` | List and filter: `status` (repeatable), `priority`, `assigned_user_id`, `assigned_department`, `created_in_shift`, `unfinished`, `unassigned`, `overdue`, `mine`, `q`, `limit`, `offset` |
+| GET | `/tasks` | List and filter: `status` (repeatable), `priority`, `assigned_user_id`, `assigned_department`, `created_in_shift`, `unfinished`, `unassigned`, `overdue`, `location`, `mine`, `q` (searches title, details and location), `limit`, `offset` |
+| GET | `/tasks/locations` | Locations already used in your organization, for suggestions while typing |
 | GET | `/tasks/export` | Download every task in your organization as `tasks.csv` (optional `status` filter) |
-| POST | `/tasks` | Create a task. Only supervisors can set `assigned_user_id`. Optional `due_at`, which must be in the future. |
+| POST | `/tasks` | Create a task. Only supervisors can set `assigned_user_id`. Optional `due_at` (must be in the future) and `location`. |
 | GET | `/tasks/{id}` | Task with full event history and the handoffs it appeared in |
-| PATCH | `/tasks/{id}` | Edit title, description, priority or `due_at` (`null` removes the deadline). Employees: own tasks only, and no priority changes. |
+| PATCH | `/tasks/{id}` | Edit title, description, priority, `location` or `due_at` (`null` removes either). Employees: own tasks only, and no priority changes. |
 | PUT | `/tasks/{id}/assignment` | Supervisor only: `{assigned_user_id, assigned_department?}`; send `null` to unassign |
 | PUT | `/tasks/{id}/status` | `{status, comment?}` with status `open`, `in_progress`, or `completed`. Only supervisors can reopen a completed task. |
 | POST | `/tasks/{id}/comments` | Add a note |
@@ -118,6 +121,10 @@ Every endpoint except `/auth/*` and `/health` needs `Authorization: Bearer <toke
 | POST | `/routines` | Supervisor only: `{title, shift_name, priority, assigned_user_id, assigned_department, due_after_minutes, description}`. From then on, starting a shift with that name creates the task. |
 | PATCH | `/routines/{id}` | Supervisor only: change any field, or `active: false` to pause it |
 | DELETE | `/routines/{id}` | Supervisor only. Tasks it already made are kept. |
+| GET | `/notifications` | Your 30 newest notifications and the unread count |
+| POST | `/notifications/{id}/read` | Mark one as read (only your own) |
+| POST | `/notifications/read-all` | Mark them all as read |
+| PUT | `/notifications/settings` | `{email_notifications: true/false}`: turn notification emails on or off for yourself |
 | GET | `/reports/insights` | Live numbers for the Insights page: task counts, tasks handed over 2+ times, workload by department and person, average time to fix and to acknowledge |
 | GET | `/health` | Database check |
 

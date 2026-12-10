@@ -98,6 +98,16 @@ INSERT INTO tasks (org_id, id, title, description, priority, status, assigned_us
       'medium', 'completed', 7, 'Maintenance', 1, 2,
       pg_temp.at(0, '07:00'), pg_temp.at(0, '08:40'), pg_temp.at(0, '08:40'), pg_temp.at(0, '09:00'), 1);
 
+-- Where each job is. Kept separate from the INSERTs above so those stay readable.
+UPDATE routines SET location = v.location
+FROM (VALUES (1, 'All floors'), (2, 'Front desk'), (3, 'Pool')) AS v(id, location)
+WHERE routines.id = v.id;
+
+UPDATE tasks SET location = v.location
+FROM (VALUES (1, 'Room 312'), (2, '4th floor linen closet'), (3, 'Room 205'), (4, 'Lobby elevator'),
+             (5, 'Pool'), (6, 'Room 1010'), (7, 'Front desk'), (8, 'All floors')) AS v(id, location)
+WHERE tasks.id = v.id;
+
 -- assigned: old/new_value are user ids. status_changed / priority_changed: old/new values.
 -- comment: new_value is the note text.
 INSERT INTO task_events (task_id, user_id, action, old_value, new_value, created_at) VALUES
@@ -151,6 +161,19 @@ INSERT INTO handoff_tasks (handoff_id, task_id) VALUES
   (1, 4),
   (2, 1),
   (2, 4);
+
+-- Notifications that match the story above. The unread ones show on the bell.
+INSERT INTO notifications (user_id, kind, message, task_id, handoff_id, actor_id, created_at, read_at) VALUES
+  -- James (2) reported Room 312 and gets updates on it; the cash drawer was assigned to him today.
+  (2, 'comment',  'Tom Nguyen added a note on "Room 312 AC broken"', 1, NULL, 7, pg_temp.at(0, '09:30'), NULL),
+  (2, 'assigned', 'Daniel Brooks assigned you "Count the front desk cash drawer"', 7, NULL, 5, pg_temp.at(0, '15:00'), NULL),
+  -- Marcus (4) owns the elevator.
+  (4, 'assigned', 'Daniel Brooks assigned you "Lobby elevator making grinding noise"', 4, NULL, 5, pg_temp.at(-1, '22:20'), pg_temp.at(-1, '22:30')),
+  -- Priya (3) has the VIP amenity.
+  (3, 'assigned', 'Daniel Brooks assigned you "Prepare welcome amenity for VIP in Room 1010"', 6, NULL, 5, pg_temp.at(0, '15:20'), NULL),
+  -- Daniel (5) is told when the Morning shift handed over, and when someone finishes a task he reported.
+  (5, 'handoff',  'Morning shift handed over 2 tasks', NULL, 2, 1, pg_temp.at(0, '14:55'), pg_temp.at(0, '15:10')),
+  (5, 'completed', 'Priya Shah marked "Restock towels on 4th floor" done', 2, NULL, 3, pg_temp.at(-1, '17:15'), pg_temp.at(-1, '17:30'));
 
 -- We inserted explicit ids, so move each SERIAL counter past them.
 -- Otherwise the app's first INSERT would try id 1 and fail.

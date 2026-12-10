@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import Handoff, Shift, Task, User
+from app.services import notifications as notify
 from app.services.routines import create_tasks_for_shift
 from app.services.common import conflict, lock_shifts, not_found, utcnow
 
@@ -91,7 +92,7 @@ def start_shift(db: Session, name: str, actor: User) -> Shift:
     return get_shift(db, org_id, shift.id)
 
 
-def end_shift(db: Session, org_id: int, shift_id: int, note: str | None = None) -> Handoff:
+def end_shift(db: Session, org_id: int, shift_id: int, note: str | None = None, actor: User | None = None) -> Handoff:
     lock_shifts(db, org_id)
     shift = db.get(Shift, shift_id, with_for_update=True)
     if shift is None or shift.org_id != org_id:
@@ -103,6 +104,7 @@ def end_shift(db: Session, org_id: int, shift_id: int, note: str | None = None) 
     handoff = _snapshot_handoff(db, shift)
     if note is not None:
         handoff.note = note
+    notify.handoff_ready(db, handoff, shift.name, actor)
     db.commit()
     return get_handoff(db, org_id, handoff.id)
 

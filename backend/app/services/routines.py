@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models import Routine, Shift, Task, TaskEvent, User
 from app.schemas import RoutineCreate, RoutineUpdate
+from app.services import notifications as notify
 from app.services.common import as_utc, bad_request, not_found
 
 
@@ -55,6 +56,7 @@ def create_routine(db: Session, data: RoutineCreate, actor: User) -> Routine:
         priority=data.priority.value,
         assigned_user_id=assignee.id if assignee else None,
         assigned_department=data.assigned_department or (assignee.department if assignee else None),
+        location=data.location,
         shift_name=data.shift_name,
         due_after_minutes=data.due_after_minutes,
         created_by=actor.id,
@@ -87,6 +89,8 @@ def update_routine(db: Session, routine_id: int, data: RoutineUpdate, actor: Use
         routine.assigned_user_id = assignee.id if assignee else None
     if "assigned_department" in fields:
         routine.assigned_department = data.assigned_department
+    if "location" in fields:
+        routine.location = data.location
     if "due_after_minutes" in fields:
         routine.due_after_minutes = data.due_after_minutes
     db.commit()
@@ -124,6 +128,7 @@ def create_tasks_for_shift(db: Session, shift: Shift, actor: User) -> list[Task]
             status="open",
             assigned_user_id=r.assigned_user_id,
             assigned_department=r.assigned_department,
+            location=r.location,
             created_by=actor.id,
             created_in_shift=shift.id,
             created_at=started,
@@ -137,5 +142,6 @@ def create_tasks_for_shift(db: Session, shift: Shift, actor: User) -> list[Task]
         if r.assigned_user_id:
             db.add(TaskEvent(task_id=task.id, user_id=actor.id, action="assigned",
                              new_value=str(r.assigned_user_id), created_at=started))
+            notify.task_assigned(db, task, r.assigned_user_id, actor)
         created.append(task)
     return created

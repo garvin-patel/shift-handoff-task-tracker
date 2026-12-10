@@ -4,6 +4,7 @@ import { useAppData } from "../appData";
 import { useAuth } from "../auth";
 import { PRIORITY_LABEL, fromLocalInput, toLocalInput } from "../format";
 import type { Priority, Task } from "../types";
+import LocationInput from "./LocationInput";
 import { useToast } from "./Toast";
 import { Icon, Modal } from "./ui";
 
@@ -29,6 +30,7 @@ function NewTaskForm({ onCancel, onCreated }: { onCancel: () => void; onCreated:
   const [department, setDepartment] = useState("");
   const [assignee, setAssignee] = useState("");
   const [due, setDue] = useState("");
+  const [location, setLocation] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -47,6 +49,7 @@ function NewTaskForm({ onCancel, onCreated }: { onCancel: () => void; onCreated:
         priority,
         assigned_department: department || null,
         due_at: fromLocalInput(due),
+        location: location.trim() || null,
         ...(assignee ? { assigned_user_id: Number(assignee) } : {}),
       });
       toast(`"${task.title}" added to Open.`);
@@ -63,6 +66,11 @@ function NewTaskForm({ onCancel, onCreated }: { onCancel: () => void; onCreated:
         <span>Title</span>
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Room 312 AC not working"
           maxLength={200} autoFocus />
+      </label>
+
+      <label className="field">
+        <span>Location <em>optional</em></span>
+        <LocationInput value={location} onChange={setLocation} />
       </label>
 
       <label className="field">

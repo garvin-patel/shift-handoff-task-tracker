@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import { useAppData } from "../appData";
 import { useAuth } from "../auth";
+import LocationInput from "../components/LocationInput";
 import { useToast } from "../components/Toast";
 import { Avatar, ConfirmDialog, EmptyState, Icon, Modal, PriorityTag, Skeleton } from "../components/ui";
 import { PRIORITY_LABEL, SHIFT_HOURS, SHIFT_NAMES, afterStart, plural } from "../format";
@@ -96,6 +97,7 @@ export default function Routines() {
                       <strong>{r.title}</strong>
                       <div className="routine-meta">
                         <PriorityTag priority={r.priority} />
+                        {r.location && <span><Icon name="pin" size={12} /> {r.location}</span>}
                         <span><Icon name="clock" size={12} /> {afterStart(r.due_after_minutes)}</span>
                         {r.assignee ? (
                           <span className="person"><Avatar name={r.assignee.name} size="sm" /> {r.assignee.name}</span>
@@ -149,6 +151,7 @@ function RoutineForm({ routine, onCancel, onSaved }: {
   const { users, departments, shift } = useAppData();
   const [title, setTitle] = useState(routine?.title ?? "");
   const [description, setDescription] = useState(routine?.description ?? "");
+  const [location, setLocation] = useState(routine?.location ?? "");
   const [shiftName, setShiftName] = useState(routine?.shift_name ?? shift?.name ?? "Morning");
   const [priority, setPriority] = useState<Priority>(routine?.priority ?? "medium");
   const [department, setDepartment] = useState(routine?.assigned_department ?? "");
@@ -171,6 +174,7 @@ function RoutineForm({ routine, onCancel, onSaved }: {
       priority,
       shift_name: shiftName,
       assigned_department: department || null,
+      location: location.trim() || null,
       assigned_user_id: assignee ? Number(assignee) : null,
       due_after_minutes: dueAfter ? Number(dueAfter) : null,
     };
@@ -187,6 +191,9 @@ function RoutineForm({ routine, onCancel, onSaved }: {
     <form onSubmit={submit}>
       <label className="field"><span>What needs doing</span>
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Check pool chemicals and log the readings" maxLength={200} autoFocus />
+      </label>
+      <label className="field"><span>Location <em>optional</em></span>
+        <LocationInput value={location} onChange={setLocation} />
       </label>
       <label className="field"><span>Details <em>optional</em></span>
         <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000}

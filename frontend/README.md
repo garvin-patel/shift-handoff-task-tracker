@@ -42,9 +42,10 @@ VITE_API_URL=http://your-api-host:8000
 | Sign up | `/signup` | A new customer: business name, your name, work email and password. Creates the organization with you as its first supervisor, then opens the Team page to add staff. |
 | Forgot password | `/forgot-password` | Asks for the email and sends a reset link. Says the same thing whether or not the account exists. |
 | Reset password | `/reset-password?token=…` | Opened from the email link. Choose a new password, and you're signed in. |
-| Tasks | `/` | A board with Open / In progress / Done columns, or a list view. Due-time tags (amber when due soon, red when overdue). Search, department, "My tasks" and "Overdue" filters, an **Export** button (CSV), a banner when a handoff needs review, and quick Start / Mark done / Reopen buttons. **New task** opens a form in a dialog. |
+| Tasks | `/` | A board with Open / In progress / Done columns, or a list view. Due-time tags (amber when due soon, red when overdue) and the location on each card. Search, department, "My tasks" and "Overdue" filters, an **Export** button (CSV), a banner when a handoff needs review, and quick Start / Mark done / Reopen buttons. **New task** opens a form in a dialog. |
 | Task detail | `/tasks/:id` | Status, assignment, priority, editing, notes, and the full history as readable sentences |
 | Handoff | `/handoff` | Review and acknowledge the incoming handoff (with the previous supervisor's note), end the shift with an optional note (supervisors), and the handoff history |
+| Notifications | the bell, top of the sidebar | A red count of unread notifications. Click to see them, open the task or handoff, or mark all as read. New ones pop up as a message within 15 seconds. The profile menu has an **Email me notifications** switch. |
 | Routines | `/routines` | Jobs that repeat every shift, grouped by Morning, Evening and Night. Supervisors add, edit, pause and delete them. Each becomes a task automatically when its shift starts. |
 | Insights | `/insights` | Live numbers: overdue tasks, unfinished work, tasks stuck across shifts, workload by department and person, time to fix and to acknowledge |
 | Handoff report | `/handoffs/:id/report` | A printable page for one handoff, without the sidebar. **Print or save as PDF** uses the browser's print dialog. |

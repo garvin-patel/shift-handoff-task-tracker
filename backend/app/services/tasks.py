@@ -6,7 +6,7 @@ Every change is recorded in task_events. Actions used (matching the seed data):
   department_changed old/new_value = department names
   status_changed    old/new_value = statuses
   priority_changed  old/new_value = priorities
-  title_changed / description_changed
+  title_changed / description_changed / location_changed
   due_changed       old/new_value = ISO times (NULL = no deadline)
   comment           new_value = note text
 
@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models import Task, TaskEvent, User, handoff_tasks
 from app.schemas import TaskAssign, TaskCreate, TaskStatus, TaskUpdate
+from app.services import notifications as notify
 from app.services.common import as_utc, bad_request, forbidden, is_supervisor, not_found, utcnow
 from app.services.shifts import get_active_shift
 
@@ -104,6 +105,7 @@ def list_tasks(
     unfinished: bool | None = None,
     unassigned: bool | None = None,
     overdue: bool | None = None,
+    location: str | None = None,
     q: str | None = None,
     limit: int = 50,
     offset: int = 0,
@@ -129,9 +131,11 @@ def list_tasks(
         stmt = stmt.where(Task.assigned_user_id.is_not(None))
     if overdue is True:
         stmt = stmt.where(Task.status != TaskStatus.completed, Task.due_at.is_not(None), Task.due_at < utcnow())
+    if location:
+        stmt = stmt.where(Task.location.ilike(location.strip()))
     if q:
         pattern = f"%{q}%"
-        stmt = stmt.where(or_(Task.title.ilike(pattern), Task.description.ilike(pattern)))
+        stmt = stmt.where(or_(Task.title.ilike(pattern), Task.description.ilike(pattern), Task.location.ilike(pattern)))
     stmt = stmt.order_by(PRIORITY_RANK, Task.created_at, Task.id).limit(limit).offset(offset)
     return list(db.scalars(stmt))
 
@@ -153,6 +157,7 @@ def create_task(db: Session, data: TaskCreate, actor: User) -> Task:
         status=TaskStatus.open.value,
         assigned_user_id=assignee.id if assignee else None,
         assigned_department=department,
+        location=data.location,
         created_by=actor.id,
         created_in_shift=shift.id if shift else None,
         due_at=due_at,
@@ -163,6 +168,7 @@ def create_task(db: Session, data: TaskCreate, actor: User) -> Task:
     _log(db, task, actor, "created", new=task.status)
     if assignee:
         _log(db, task, actor, "assigned", new=assignee.id)
+        notify.task_assigned(db, task, assignee.id, actor)
     db.commit()
     return load_task(db, actor.org_id, task.id)
 
@@ -197,6 +203,10 @@ def update_task(db: Session, task_id: int, data: TaskUpdate, actor: User) -> Tas
             changed = _log(db, task, actor, "priority_changed", task.priority, data.priority.value)
             task.priority = data.priority.value
 
+    if "location" in fields and data.location != task.location:
+        changed = _log(db, task, actor, "location_changed", task.location, data.location)
+        task.location = data.location
+
     if "due_at" in fields:
         old = _iso(task.due_at)
         new_due = _future_due(data.due_at) if _iso(data.due_at) != old else task.due_at
@@ -226,6 +236,7 @@ def assign_task(db: Session, task_id: int, data: TaskAssign, actor: User) -> Tas
     if new_user_id != task.assigned_user_id:
         changed = _log(db, task, actor, "assigned", task.assigned_user_id, new_user_id)
         task.assigned_user_id = new_user_id
+        notify.task_assigned(db, task, new_user_id, actor)
     if department != task.assigned_department:
         changed = _log(db, task, actor, "department_changed", task.assigned_department, department)
         task.assigned_department = department
@@ -249,8 +260,11 @@ def change_status(db: Session, task_id: int, new_status: TaskStatus, actor: User
         changed = _log(db, task, actor, "status_changed", task.status, new_status.value)
         task.status = new_status.value
         task.completed_at = now if new_status == TaskStatus.completed else None
+        if new_status == TaskStatus.completed:
+            notify.task_completed(db, task, actor)
     if comment and comment.strip():
         changed = _log(db, task, actor, "comment", new=comment.strip())
+        notify.note_added(db, task, actor)
 
     if changed:
         task.updated_at = now
@@ -264,6 +278,7 @@ def add_comment(db: Session, task_id: int, text: str, actor: User) -> TaskEvent:
         raise bad_request("Comment cannot be empty")
     event = TaskEvent(task_id=task.id, user_id=actor.id, action="comment", new_value=text.strip())
     db.add(event)
+    notify.note_added(db, task, actor)
     task.updated_at = utcnow()
     db.commit()
     db.refresh(event, ["user"])
@@ -281,3 +296,9 @@ def list_events(db: Session, org_id: int, task_id: int) -> list[TaskEvent]:
         .order_by(TaskEvent.created_at, TaskEvent.id)
     )
     return list(db.scalars(stmt))
+
+
+def list_locations(db: Session, org_id: int) -> list[str]:
+    """Locations already used in this organization, for suggestions in the forms."""
+    rows = db.scalars(select(Task.location).where(Task.org_id == org_id, Task.location.is_not(None)).distinct())
+    return sorted(set(rows), key=str.lower)

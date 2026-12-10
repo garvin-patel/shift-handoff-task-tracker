@@ -17,6 +17,8 @@ CREATE TABLE users (
                    CHECK (role IN ('employee', 'supervisor')),
     department     TEXT,
     usual_shift    TEXT CHECK (usual_shift IN ('Morning', 'Evening', 'Night')),
+    -- Also send notifications by email (on by default; each person can turn it off).
+    email_notifications BOOLEAN NOT NULL DEFAULT true,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
  );
 
@@ -47,6 +49,7 @@ CREATE TABLE routines (
                       CHECK (priority IN ('low', 'medium', 'high')),
   assigned_user_id    INTEGER REFERENCES users(id),
   assigned_department TEXT,
+  location            TEXT CHECK (location IS NULL OR length(btrim(location)) BETWEEN 1 AND 100),
   shift_name          TEXT NOT NULL CHECK (length(btrim(shift_name)) BETWEEN 1 AND 50),
   due_after_minutes   INTEGER CHECK (due_after_minutes BETWEEN 1 AND 1440),
   active              BOOLEAN NOT NULL DEFAULT true,
@@ -65,6 +68,8 @@ CREATE TABLE tasks (
                       CHECK (status IN ('open', 'in_progress', 'completed')),
   assigned_user_id    INTEGER REFERENCES users(id),
   assigned_department TEXT,
+  -- Where the work is: "Room 312", "Lobby", "Pool".
+  location            TEXT CHECK (location IS NULL OR length(btrim(location)) BETWEEN 1 AND 100),
   created_by          INTEGER NOT NULL REFERENCES users(id),
   created_in_shift    INTEGER REFERENCES shifts(id),
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -122,11 +127,27 @@ CREATE TABLE password_reset_tokens (
   CONSTRAINT reset_expires_after_created CHECK (expires_at > created_at)
 );
 
+-- In-app notifications ("Daniel assigned you Room 312 AC broken"). One row per person.
+-- read_at is empty until they open it.
+CREATE TABLE notifications (
+  id          SERIAL PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL CHECK (kind IN ('assigned', 'comment', 'completed', 'handoff')),
+  message     TEXT NOT NULL CHECK (length(btrim(message)) BETWEEN 1 AND 500),
+  task_id     INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
+  handoff_id  INTEGER REFERENCES handoffs(id) ON DELETE CASCADE,
+  actor_id    INTEGER REFERENCES users(id),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  read_at     TIMESTAMPTZ,
+  CONSTRAINT notifications_read_after_created CHECK (read_at IS NULL OR read_at >= created_at)
+);
+
 -- Indexes for the lookups the app does most often.
 CREATE INDEX users_org_id_idx             ON users (org_id);
 CREATE INDEX shifts_org_id_idx            ON shifts (org_id);
 CREATE INDEX tasks_org_id_idx             ON tasks (org_id);
 CREATE INDEX routines_org_id_idx          ON routines (org_id);
+CREATE INDEX notifications_user_unread_idx ON notifications (user_id, read_at);
 CREATE INDEX handoffs_org_id_idx          ON handoffs (org_id);
 CREATE INDEX password_reset_user_id_idx   ON password_reset_tokens (user_id);
 CREATE INDEX tasks_status_idx             ON tasks (status);

@@ -69,7 +69,7 @@ export default function Tasks() {
         .filter((t) => !mine || t.assigned_user_id === user!.id)
         .filter((t) => !overdueOnly || isOverdue(t))
         .filter((t) => !department || t.assigned_department === department)
-        .filter((t) => !q || `${t.title} ${t.description ?? ""}`.toLowerCase().includes(q)),
+        .filter((t) => !q || `${t.title} ${t.description ?? ""} ${t.location ?? ""}`.toLowerCase().includes(q)),
     );
   }, [tasks, query, mine, overdueOnly, department, user]);
 
@@ -135,7 +135,7 @@ export default function Tasks() {
       <div className="toolbar">
         <label className="search">
           <Icon name="search" size={16} />
-          <input type="search" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search tasks" />
+          <input type="search" placeholder="Search tasks or rooms" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search tasks" />
         </label>
         <select value={department} onChange={(e) => setDepartment(e.target.value)} aria-label="Department">
           <option value="">All departments</option>
@@ -223,6 +223,7 @@ function TaskCard({ task: t, handedOver, canReopen, onStatus }: CardProps) {
       <Link to={`/tasks/${t.id}`} className="card-title" onClick={(e) => e.stopPropagation()}>{t.title}</Link>
       <div className="card-foot">
         <span className="card-meta" title={new Date(t.created_at).toLocaleString()}>
+          {t.location && <span className="loc"><Icon name="pin" size={12} /> {t.location}</span>}
           {t.assigned_department && <span>{t.assigned_department}</span>}
           <span>{t.status === "completed" && t.completed_at ? `Done ${timeAgo(t.completed_at)}` : timeAgo(t.created_at)}</span>
         </span>
@@ -254,7 +255,7 @@ function TaskTable({ tasks, cardProps }: { tasks: Task[]; cardProps: (t: Task) =
               <tr key={t.id} onClick={() => nav(`/tasks/${t.id}`)} className={t.status === "completed" ? "is-done" : ""}>
                 <td>
                   <Link to={`/tasks/${t.id}`} className="row-title" onClick={(e) => e.stopPropagation()}>{t.title}</Link>
-                  <span className="row-sub">{t.assigned_department ?? "No department"}{handedOver && " · Handed over"}{t.routine_id && " · Routine"}</span>
+                  <span className="row-sub">{t.location && `${t.location} · `}{t.assigned_department ?? "No department"}{handedOver && " · Handed over"}{t.routine_id && " · Routine"}</span>
                 </td>
                 <td><PriorityTag priority={t.priority} /></td>
                 <td>{t.due_at ? <DueTag due={t.due_at} status={t.status} /> : <span className="subtle">—</span>}</td>

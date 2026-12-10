@@ -52,7 +52,7 @@ export default function HandoffReport() {
             {h.tasks.map((t) => (
               <tr key={t.id}>
                 <td>{t.id}</td>
-                <td><strong>{t.title}</strong>{t.description && <p>{t.description}</p>}</td>
+                <td><strong>{t.title}</strong>{t.location && <> · {t.location}</>}{t.description && <p>{t.description}</p>}</td>
                 <td>{PRIORITY_LABEL[t.priority]}</td>
                 <td>{STATUS_LABEL[t.status]}</td>
                 <td>{t.assignee?.name ?? t.assigned_department ?? "Unassigned"}</td>

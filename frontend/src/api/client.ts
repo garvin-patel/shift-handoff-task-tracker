@@ -1,5 +1,5 @@
 // The only file that talks to the backend. Every request sends the saved login token.
-import type { Handoff, HandoffSummary, Insights, NewRoutine, NewTask, NewUser, Priority, Routine, Shift, Status, Task, TaskDetail, TaskEvent, User } from "../types";
+import type { Handoff, HandoffSummary, Insights, NewRoutine, Notification, NewTask, NewUser, Priority, Routine, Shift, Status, Task, TaskDetail, TaskEvent, User } from "../types";
 
 export interface Session {
   access_token: string;
@@ -81,7 +81,7 @@ export const api = {
   tasks: () => request<Task[]>("GET", "/tasks?limit=200"),
   task: (id: number) => request<TaskDetail>("GET", `/tasks/${id}`),
   createTask: (data: NewTask) => request<Task>("POST", "/tasks", data),
-  updateTask: (id: number, data: { title?: string; description?: string | null; priority?: Priority; due_at?: string | null }) =>
+  updateTask: (id: number, data: { title?: string; description?: string | null; priority?: Priority; due_at?: string | null; location?: string | null }) =>
     request<Task>("PATCH", `/tasks/${id}`, data),
   // Leaving out assigned_department lets the department follow the new assignee.
   assignTask: (id: number, assignedUserId: number | null) =>
@@ -99,6 +99,13 @@ export const api = {
   acknowledge: (id: number) => request<Handoff>("POST", `/handoffs/${id}/acknowledge`),
 
   insights: () => request<Insights>("GET", "/reports/insights"),
+
+  locations: () => request<string[]>("GET", "/tasks/locations"),
+
+  notifications: () => request<{ unread: number; items: Notification[] }>("GET", "/notifications"),
+  markNotificationRead: (id: number) => request<Notification>("POST", `/notifications/${id}/read`),
+  markAllNotificationsRead: () => request<null>("POST", "/notifications/read-all"),
+  setEmailNotifications: (on: boolean) => request<User>("PUT", "/notifications/settings", { email_notifications: on }),
 
   routines: () => request<Routine[]>("GET", "/routines"),
   createRoutine: (data: NewRoutine) => request<Routine>("POST", "/routines", data),

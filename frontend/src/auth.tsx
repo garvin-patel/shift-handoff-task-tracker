@@ -9,6 +9,8 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   // Saves a session from sign-up or a password reset, which also log you in.
   startSession: (session: Session) => void;
+  // Replaces the signed-in user after they change their own settings.
+  updateUser: (user: User) => void;
   logout: () => void;
 }
 
@@ -43,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   if (!ready) return <div className="splash" aria-label="Loading" />;
   return (
-    <AuthContext.Provider value={{ user, isSupervisor: user?.role === "supervisor", login, startSession, logout }}>
+    <AuthContext.Provider value={{ user, isSupervisor: user?.role === "supervisor", login, startSession, updateUser: setUser, logout }}>
       {children}
     </AuthContext.Provider>
   );

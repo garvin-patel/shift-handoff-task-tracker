@@ -8,15 +8,15 @@ Everything is built and every test passes (Dec 10 2026).
 
 | Coverage | Tests | Meaning |
 |---|---|---|
-| ✅ | 39 | An automated test checks this. |
-| 🧑 | 9 | Manual, checked in the browser. All 9 passed on Dec 10 2026. |
+| ✅ | 42 | An automated test checks this. |
+| 🧑 | 10 | Manual, checked in the browser. All 10 passed on Dec 10 2026. |
 
 There are no partly covered (🟡) or untested (⬜) items left. The 9 earlier gaps are now covered by [`backend/tests/test_plan_gaps.py`](../backend/tests/test_plan_gaps.py), where each test is named after its item (for example `test_4_3_...`).
 
 **Where the automated tests are:**
-- [`backend/tests/`](../backend/tests/) has 68 pytest tests. They send real requests through the API (using FastAPI's `TestClient`) and check what comes back. So one test usually covers both a "unit" item and an "integration" item below.
-- [`database/tests/constraints_test.sql`](../database/tests/constraints_test.sql) has 85 checks that the database enforces its rules.
-- **GitHub Actions** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs all of them on every pull request: pytest on SQLite and on Postgres, the 85 database checks, the frontend type-check, lint and build, and the Docker image builds. A pull request with a red check shouldn't be merged.
+- [`backend/tests/`](../backend/tests/) has 77 pytest tests. They send real requests through the API (using FastAPI's `TestClient`) and check what comes back. So one test usually covers both a "unit" item and an "integration" item below.
+- [`database/tests/constraints_test.sql`](../database/tests/constraints_test.sql) has 95 checks that the database enforces its rules.
+- **GitHub Actions** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs all of them on every pull request: pytest on SQLite and on Postgres, the 95 database checks, the frontend type-check, lint and build, and the Docker image builds. A pull request with a red check shouldn't be merged.
 
 **Walkthrough dry run, Oct 29 2026:** all 14 steps of the [Room 312 walkthrough](#manual-shift-change-walkthrough-room-312) passed. They were run through the API on a temporary copy of the seed data, since there was no frontend yet.
 
@@ -370,6 +370,34 @@ The file has a header row and one row per task in your organization only. Commas
 2. On Routines, added "Lock the side entrance doors" for Night, due in 1 h, assigned to Sofia, and paused the pool check.
 3. Ended the Evening shift and started Night: the new routine appeared as a task with "Due in 1 h"; the paused one didn't.
 4. **Export** downloaded the CSV. Setting a due time on the elevator task showed "Due in 2 h" and a history line.
+
+## 10. Do locations and notifications work?
+
+**10.1 Locations** (integration, Garvin) ✅
+A task's location is saved with extra spaces tidied, can be searched (`?location=` exactly, `?q=` partly), changed and cleared (each change in the history), and is suggested from places used before, per organization. A routine's location carries over to the task it creates and into the CSV.
+
+*Covered by `test_location_set_searched_changed_and_cleared` and `test_routine_location_carries_to_its_task_and_csv`. Database rules: checks 86 to 89.*
+
+**10.2 Who gets notified** (integration, Garvin) ✅
+1. Assigning a task (on create, by reassigning, or by a routine) notifies the new assignee in the app and by email, with a link to the task. Assigning it to yourself notifies nobody.
+2. A note notifies the reporter and the assignee (not the writer). Finishing a task notifies the reporter. These are in the app only.
+3. Ending a shift notifies every other supervisor, by email too.
+4. A refused change sends nothing.
+
+*Covered by `test_assigning_a_task_notifies_and_emails_the_person`, `test_reassigning_notifies_the_new_person_and_self_assigning_does_not`, `test_notes_and_completion_notify_the_reporter_and_assignee`, `test_ending_a_shift_notifies_other_supervisors`, `test_routine_task_notifies_its_assignee`, `test_failed_change_sends_no_email` and the seed test `test_4_3_...`.*
+
+**10.3 Reading notifications and turning emails off** (integration, Garvin) ✅
+You can mark one or all as read, but not someone else's (`404`). With emails off, the notification still appears under the bell but no email is sent.
+
+*Covered by `test_marking_read_and_email_setting`. Database rules: checks 90 to 95.*
+
+**10.4 In the browser** (manual, Garvin) 🧑
+
+*Passed Dec 10 2026:*
+1. Signed in as James. The bell showed 2 unread; clicking one opened the cash drawer task and the count went down.
+2. Cards and task pages showed locations.
+3. Daniel assigned James "Guest locked out of their room" in Room 418. Within 15 seconds James's count went up and a message popped up, and the email arrived in Mailpit.
+4. Turning off **Email me notifications** in the profile menu worked.
 
 ## Manual shift-change walkthrough: Room 312
 

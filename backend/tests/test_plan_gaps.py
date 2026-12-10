@@ -167,6 +167,9 @@ def test_4_3_ending_the_seeded_evening_shift(client, session_factory):
     # Sofia starts the Night shift: the seeded Night routine creates the pool check, assigned to Leo (9).
     r = client.post("/auth/login", json={"email": "sofia.rossi@example.com", "password": "password123"})
     sofia = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    # As a supervisor, Sofia was told the Evening shift handed over its 4 tasks.
+    latest = client.get("/notifications", headers=sofia).json()["items"][0]
+    assert (latest["kind"], latest["message"]) == ("handoff", "Evening shift handed over 4 tasks")
     night = client.post("/shifts", json={"name": "Night"}, headers=sofia).json()
     created = client.get(f"/tasks?created_in_shift={night['id']}", headers=sofia).json()
     assert [(t["title"], t["routine_id"], t["assigned_user_id"]) for t in created] == [
