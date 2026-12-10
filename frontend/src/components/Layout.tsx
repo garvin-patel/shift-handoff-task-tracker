@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { AppDataProvider, useAppData } from "../appData";
 import { useAuth } from "../auth";
 import { clockTime } from "../format";
+import NotificationBell from "./NotificationBell";
 import { useToast } from "./Toast";
 import { Avatar, Icon, Logo, Modal } from "./ui";
 
@@ -43,7 +44,10 @@ function Shell() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <NavLink to="/" className="brand"><Logo /><span>Shift Handoff</span></NavLink>
+        <div className="brand-row">
+          <NavLink to="/" className="brand"><Logo /><span>Shift Handoff</span></NavLink>
+          <NotificationBell />
+        </div>
         <div className="org-name" title="Your organization">{user!.organization_name}</div>
         <nav className="nav" aria-label="Main">{links}</nav>
         <div className="sidebar-foot">
@@ -64,6 +68,7 @@ function Shell() {
       <header className="mobile-bar">
         <NavLink to="/" className="brand"><Logo /><span>Shift Handoff</span></NavLink>
         <span className={`shift-chip ${shift ? "" : "is-off"}`}>{shift ? `${shift.name} shift` : "No shift"}</span>
+        <NotificationBell align="right" />
         <UserMenu compact onChangePassword={() => setChangingPassword(true)} />
       </header>
 
@@ -78,7 +83,8 @@ function Shell() {
 }
 
 function UserMenu({ compact, onChangePassword }: { compact?: boolean; onChangePassword: () => void }) {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
+  const toast = useToast();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -109,6 +115,19 @@ function UserMenu({ compact, onChangePassword }: { compact?: boolean; onChangePa
       {open && (
         <div className="menu" role="menu">
           <div className="menu-head"><strong>{user!.name}</strong><span>{user!.email}</span></div>
+          <button role="menuitemcheckbox" aria-checked={user!.email_notifications}
+            onClick={async () => {
+              try {
+                const updated = await api.setEmailNotifications(!user!.email_notifications);
+                updateUser(updated);
+                toast(updated.email_notifications ? "You'll get an email for new tasks and handoffs." : "Notification emails are off. You'll still see them under the bell.");
+              } catch (e) {
+                toast((e as Error).message, "error");
+              }
+            }}>
+            <Icon name="mail" size={16} /> Email me notifications
+            <span className={`switch ${user!.email_notifications ? "is-on" : ""}`} aria-hidden="true" />
+          </button>
           <button role="menuitem" onClick={() => { setOpen(false); onChangePassword(); }}><Icon name="key" size={16} /> Change password</button>
           <button role="menuitem" onClick={() => { logout(); nav("/login"); }}><Icon name="logout" size={16} /> Sign out</button>
         </div>

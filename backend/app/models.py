@@ -51,6 +51,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(Text, default="employee", server_default="employee")
     department: Mapped[str | None] = mapped_column(Text)
     usual_shift: Mapped[str | None] = mapped_column(Text)
+    email_notifications: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization: Mapped[Organization] = relationship()
@@ -89,6 +90,7 @@ class Routine(Base):
     priority: Mapped[str] = mapped_column(Text, default="medium", server_default="medium")
     assigned_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     assigned_department: Mapped[str | None] = mapped_column(Text)
+    location: Mapped[str | None] = mapped_column(Text)
     shift_name: Mapped[str] = mapped_column(Text)
     due_after_minutes: Mapped[int | None] = mapped_column(Integer)
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
@@ -113,6 +115,7 @@ class Task(Base):
     status: Mapped[str] = mapped_column(Text, default="open", server_default="open")
     assigned_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     assigned_department: Mapped[str | None] = mapped_column(Text)
+    location: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_in_shift: Mapped[int | None] = mapped_column(ForeignKey("shifts.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -186,3 +189,22 @@ class PasswordResetToken(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     user: Mapped[User] = relationship()
+
+
+class Notification(Base):
+    """One message for one person, shown under the bell (and emailed if they want)."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        CheckConstraint("kind IN ('assigned', 'comment', 'completed', 'handoff')", name="notifications_kind_check"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text)
+    message: Mapped[str] = mapped_column(Text)
+    task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"))
+    handoff_id: Mapped[int | None] = mapped_column(ForeignKey("handoffs.id", ondelete="CASCADE"))
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

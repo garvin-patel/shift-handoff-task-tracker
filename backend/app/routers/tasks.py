@@ -34,6 +34,7 @@ def list_tasks(
     unfinished: Annotated[bool | None, Query(description="true = not completed, false = completed")] = None,
     unassigned: bool | None = None,
     overdue: Annotated[bool | None, Query(description="true = past the due time and not completed")] = None,
+    location: Annotated[str | None, Query(description='Exact location, e.g. "Room 312" (any capitalization)')] = None,
     mine: Annotated[bool, Query(description="Only tasks assigned to me")] = False,
     q: Annotated[str | None, Query(description="Search title and description")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -51,6 +52,7 @@ def list_tasks(
         unfinished=unfinished,
         unassigned=unassigned,
         overdue=overdue,
+        location=location,
         q=q,
         limit=limit,
         offset=offset,
@@ -58,7 +60,7 @@ def list_tasks(
     return [TaskOut.model_validate(t) for t in tasks]
 
 
-CSV_COLUMNS = ["ID", "Title", "Status", "Priority", "Department", "Assigned to", "Created by",
+CSV_COLUMNS = ["ID", "Title", "Status", "Priority", "Location", "Department", "Assigned to", "Created by",
                "Created at", "Due at", "Completed at", "Shift", "From routine", "Description"]
 
 
@@ -85,7 +87,7 @@ def export_tasks(
     writer.writerow(CSV_COLUMNS)
     for t in sorted(tasks, key=lambda t: t.id):
         writer.writerow([
-            t.id, _csv_text(t.title), t.status, t.priority, _csv_text(t.assigned_department),
+            t.id, _csv_text(t.title), t.status, t.priority, _csv_text(t.location), _csv_text(t.assigned_department),
             _csv_text(t.assignee.name if t.assignee else ""), _csv_text(t.creator.name),
             _csv_time(t.created_at), _csv_time(t.due_at), _csv_time(t.completed_at),
             t.created_in_shift or "", "yes" if t.routine_id else "", _csv_text(t.description),
@@ -95,6 +97,12 @@ def export_tasks(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="tasks.csv"'},
     )
+
+
+@router.get("/locations", response_model=list[str])
+def list_locations(db: DbSession, user: CurrentUser):
+    """Locations already used in your organization, for suggestions when typing one."""
+    return svc.list_locations(db, user.org_id)
 
 
 @router.post("", response_model=TaskOut, status_code=status.HTTP_201_CREATED)
@@ -118,7 +126,7 @@ def get_task(task_id: int, db: DbSession, user: CurrentUser):
 
 @router.patch("/{task_id}", response_model=TaskOut)
 def update_task(task_id: int, data: TaskUpdate, db: DbSession, user: CurrentUser):
-    """Edit title, description, priority and/or due time (`due_at: null` removes it).
+    """Edit title, description, priority, location and/or due time (`due_at: null` removes it).
 
     Employees can only edit tasks they created, and can't change priority.
     """

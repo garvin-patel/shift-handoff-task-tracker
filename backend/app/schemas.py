@@ -56,6 +56,7 @@ class UserOut(ORMModel):
     role: str
     department: str | None
     usual_shift: str | None
+    email_notifications: bool
     created_at: datetime
     org_id: int
     organization_name: str
@@ -160,10 +161,20 @@ class ShiftOut(ORMModel):
 # ---------- Tasks ----------
 
 
+def _clean_location(v: str | None) -> str | None:
+    """Blank means no location. Extra spaces are trimmed."""
+    if v is None:
+        return None
+    return " ".join(v.split()) or None
+
+
 class TaskCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = None
     priority: TaskPriority = TaskPriority.medium
+    # Where the work is, e.g. "Room 312" or "Lobby".
+    location: str | None = Field(default=None, max_length=100)
+    _location = field_validator("location")(_clean_location)
     # Optional deadline, which must be in the future.
     due_at: datetime | None = None
     assigned_user_id: int | None = None
@@ -179,6 +190,9 @@ class TaskUpdate(BaseModel):
     priority: TaskPriority | None = None
     # Send null to remove the deadline.
     due_at: datetime | None = None
+    # Send null (or "") to remove it.
+    location: str | None = Field(default=None, max_length=100)
+    _location = field_validator("location")(_clean_location)
 
 
 class TaskAssign(BaseModel):
@@ -208,6 +222,7 @@ class TaskOut(ORMModel):
     status: TaskStatus
     assigned_user_id: int | None
     assigned_department: str | None
+    location: str | None
     created_by: int
     created_in_shift: int | None
     created_at: datetime
@@ -251,6 +266,7 @@ class RoutineCreate(BaseModel):
     priority: TaskPriority = TaskPriority.medium
     assigned_user_id: int | None = None
     assigned_department: str | None = Field(default=None, max_length=100)
+    location: str | None = Field(default=None, max_length=100)
     # Which shift creates it, matched to the started shift's name (case doesn't matter).
     shift_name: str = Field(min_length=1, max_length=50, examples=["Night"])
     # Due this many minutes after the shift starts. Leave out for no deadline.
@@ -264,6 +280,7 @@ class RoutineCreate(BaseModel):
         return v.strip()
 
     _optional = field_validator("description", "assigned_department")(_strip_or_none)
+    _location = field_validator("location")(_clean_location)
 
 
 class RoutineUpdate(BaseModel):
@@ -277,8 +294,10 @@ class RoutineUpdate(BaseModel):
     shift_name: str | None = Field(default=None, min_length=1, max_length=50)
     due_after_minutes: int | None = Field(default=None, ge=1, le=1440)
     active: bool | None = None
+    location: str | None = Field(default=None, max_length=100)
 
     _optional = field_validator("description", "assigned_department")(_strip_or_none)
+    _location = field_validator("location")(_clean_location)
 
 
 class RoutineOut(ORMModel):
@@ -288,11 +307,35 @@ class RoutineOut(ORMModel):
     priority: TaskPriority
     assigned_user_id: int | None
     assigned_department: str | None
+    location: str | None
     shift_name: str
     due_after_minutes: int | None
     active: bool
     created_at: datetime
     assignee: UserBrief | None
+
+
+# ---------- Notifications ----------
+
+
+class NotificationOut(ORMModel):
+    id: int
+    kind: str
+    message: str
+    task_id: int | None
+    handoff_id: int | None
+    actor_id: int | None
+    created_at: datetime
+    read_at: datetime | None
+
+
+class NotificationList(BaseModel):
+    unread: int
+    items: list[NotificationOut]
+
+
+class NotificationSettings(BaseModel):
+    email_notifications: bool
 
 
 # ---------- Handoffs ----------

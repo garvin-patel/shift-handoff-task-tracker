@@ -243,7 +243,31 @@ INSERT INTO checks (check_name, expect, stmt) VALUES
   ('same routine twice in one shift rejected', 'unique_violation',
      $$WITH r AS (INSERT INTO routines (title, shift_name, created_by) VALUES ('r', 'Night', (SELECT user_id FROM fx)) RETURNING id)
        INSERT INTO tasks (title, created_by, created_in_shift, routine_id)
-       SELECT 't', (SELECT user_id FROM fx), (SELECT shift_a FROM fx), r.id FROM r CROSS JOIN generate_series(1, 2)$$);
+       SELECT 't', (SELECT user_id FROM fx), (SELECT shift_a FROM fx), r.id FROM r CROSS JOIN generate_series(1, 2)$$),
+
+  -- locations
+  ('valid: task with a location', 'accepted',
+     $$INSERT INTO tasks (title, created_by, location) VALUES ('t', (SELECT user_id FROM fx), 'Room 312')$$),
+  ('task with a blank location rejected', 'check_violation',
+     $$INSERT INTO tasks (title, created_by, location) VALUES ('t', (SELECT user_id FROM fx), '   ')$$),
+  ('task location over 100 characters rejected', 'check_violation',
+     $$INSERT INTO tasks (title, created_by, location) VALUES ('t', (SELECT user_id FROM fx), repeat('x', 101))$$),
+  ('routine with a blank location rejected', 'check_violation',
+     $$INSERT INTO routines (title, shift_name, location, created_by) VALUES ('r', 'Night', '', (SELECT user_id FROM fx))$$),
+
+  -- notifications
+  ('valid: notification', 'accepted',
+     $$INSERT INTO notifications (user_id, kind, message, task_id) VALUES ((SELECT user_id FROM fx), 'assigned', 'You were assigned a task', (SELECT task_id FROM fx))$$),
+  ('notification kind "spam" rejected', 'check_violation',
+     $$INSERT INTO notifications (user_id, kind, message) VALUES ((SELECT user_id FROM fx), 'spam', 'hi')$$),
+  ('notification with a blank message rejected', 'check_violation',
+     $$INSERT INTO notifications (user_id, kind, message) VALUES ((SELECT user_id FROM fx), 'comment', ' ')$$),
+  ('notification for an unknown user rejected', 'foreign_key_violation',
+     $$INSERT INTO notifications (user_id, kind, message) VALUES (-1, 'comment', 'hi')$$),
+  ('notification read before it was created rejected', 'check_violation',
+     $$INSERT INTO notifications (user_id, kind, message, read_at) VALUES ((SELECT user_id FROM fx), 'comment', 'hi', now() - interval '1 day')$$),
+  ('email_notifications cannot be empty', 'not_null_violation',
+     $$UPDATE users SET email_notifications = NULL WHERE id = (SELECT user_id FROM fx)$$);
 
 -- Run each check and record PASS or FAIL. Every statement is undone right after
 -- it runs (by raising 'undo'), so one check can never affect the next.

@@ -15,6 +15,7 @@ export interface User extends UserBrief {
   email: string;
   role: Role;
   usual_shift: ShiftName | null;
+  email_notifications: boolean;
   created_at: string;
   org_id: number;
   organization_name: string;
@@ -47,6 +48,8 @@ export interface Task {
   status: Status;
   assigned_user_id: number | null;
   assigned_department: string | null;
+  // Where the work is: "Room 312", "Lobby".
+  location: string | null;
   created_by: number;
   created_in_shift: number | null;
   created_at: string;
@@ -101,6 +104,7 @@ export interface NewTask {
   assigned_department: string | null;
   assigned_user_id?: number;
   due_at?: string | null;
+  location?: string | null;
 }
 
 // A repeating task, created automatically each time a shift with this name starts.
@@ -111,6 +115,7 @@ export interface Routine {
   priority: Priority;
   assigned_user_id: number | null;
   assigned_department: string | null;
+  location: string | null;
   shift_name: string;
   due_after_minutes: number | null;
   active: boolean;
@@ -118,7 +123,20 @@ export interface Routine {
   assignee: UserBrief | null;
 }
 
-export type NewRoutine = Pick<Routine, "title" | "description" | "priority" | "assigned_user_id" | "assigned_department" | "shift_name" | "due_after_minutes">;
+export type NewRoutine = Pick<Routine, "title" | "description" | "priority" | "assigned_user_id" | "assigned_department" | "location" | "shift_name" | "due_after_minutes">;
+
+export type NotificationKind = "assigned" | "comment" | "completed" | "handoff";
+
+export interface Notification {
+  id: number;
+  kind: NotificationKind;
+  message: string;
+  task_id: number | null;
+  handoff_id: number | null;
+  actor_id: number | null;
+  created_at: string;
+  read_at: string | null;
+}
 
 export interface TaskBrief {
   id: number;

@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError, api } from "../api/client";
 import { useAppData } from "../appData";
 import { useAuth } from "../auth";
+import LocationInput from "../components/LocationInput";
 import { useToast } from "../components/Toast";
 import { Avatar, DueTag, EmptyState, Icon, PriorityTag, Skeleton, StatusPill } from "../components/ui";
 import { PRIORITY_LABEL, STATUS_LABEL, fromLocalInput, fullDate, plural, timeAgo, toLocalInput } from "../format";
@@ -113,6 +114,14 @@ export default function TaskDetail() {
               <span className="muted">Unassigned</span>
             )}
           </Fact>
+          <Fact label="Location">
+            {canEdit ? (
+              <LocationEditor value={task.location}
+                onSave={(loc) => run(() => api.updateTask(task.id, { location: loc }), loc ? `Location set to ${loc}.` : "Location removed.")} />
+            ) : (
+              task.location ?? <span className="muted">Not set</span>
+            )}
+          </Fact>
           <Fact label="Department">{task.assigned_department ?? <span className="muted">None</span>}</Fact>
           <Fact label="Priority">
             {isSupervisor ? (
@@ -160,6 +169,18 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
       <dd>{children}</dd>
     </div>
   );
+}
+
+// Like the due time: saves when you leave the box or press Enter.
+function LocationEditor({ value, onSave }: { value: string | null; onSave: (loc: string | null) => Promise<boolean> }) {
+  const [draft, setDraft] = useState(value ?? "");
+  useEffect(() => setDraft(value ?? ""), [value]);
+  const save = async () => {
+    const next = draft.trim() || null;
+    if (next === value) return;
+    if (!(await onSave(next))) setDraft(value ?? "");
+  };
+  return <LocationInput value={draft} onChange={setDraft} onBlur={save} onEnter={save} />;
 }
 
 // Saves when the field loses focus or Enter is pressed, so changing it is one step.
@@ -235,6 +256,7 @@ function describe(e: TaskEvent, users: User[]): string {
     case "priority_changed": return `changed the priority from ${priority(e.old_value)} to ${priority(e.new_value)}`;
     case "title_changed": return `renamed it to “${e.new_value}”`;
     case "description_changed": return "updated the details";
+    case "location_changed": return e.new_value ? `set the location to ${e.new_value}` : "removed the location";
     case "due_changed": return e.new_value ? `set the due time to ${fullDate(e.new_value)}` : "removed the due time";
     case "comment": return "added a note";
     default: return e.action.replace(/_/g, " ");

@@ -192,7 +192,7 @@ select { cursor: pointer; }
 /* ---------- App shell ---------- */
 .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
 .sidebar {
-  position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 1.25rem;
+  position: sticky; top: 0; z-index: 20; height: 100vh; display: flex; flex-direction: column; gap: 1.25rem;
   padding: 1rem 0.75rem; background: var(--sidebar); border-right: 1px solid var(--line);
 }
 .brand { display: inline-flex; align-items: center; gap: 0.55rem; font-weight: 650; color: var(--ink); text-decoration: none; padding: 0.25rem 0.5rem; }
@@ -641,3 +641,39 @@ textarea { font: inherit; }
   .header-actions .btn { flex: 1; }
   .routine-row { flex-wrap: wrap; }
 }
+
+/* ---------- Location and notifications ---------- */
+.loc { display: inline-flex; align-items: center; gap: 0.2rem; }
+.brand-row { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; }
+.bell { position: relative; }
+.bell-button { position: relative; }
+.bell-count {
+  position: absolute; top: 1px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px;
+  background: var(--red); color: #fff; font-size: 0.66rem; font-weight: 700; line-height: 16px; text-align: center;
+}
+.bell-panel {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; width: min(360px, calc(100vw - 1.5rem));
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-lg);
+}
+.bell.align-right .bell-panel { left: auto; right: 0; }
+.bell-head { display: flex; align-items: center; justify-content: space-between; padding: 0.7rem 0.85rem; border-bottom: 1px solid var(--line); }
+.bell-empty { padding: 1rem 0.85rem; color: var(--muted); font-size: 0.88rem; }
+.bell-list { list-style: none; margin: 0; padding: 0.3rem; max-height: min(420px, 70vh); overflow-y: auto; }
+.bell-item {
+  display: flex; align-items: flex-start; gap: 0.6rem; width: 100%; padding: 0.55rem; border: 0; border-radius: 6px;
+  background: none; cursor: pointer; text-align: left; color: var(--ink-2);
+}
+.bell-item:hover { background: var(--surface-2); }
+.bell-item.is-unread { color: var(--ink); }
+.bell-item.is-unread .bell-text > span { font-weight: 600; }
+.bell-icon { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--gray-soft); color: var(--ink-2); }
+.bell-icon.kind-assigned { background: var(--accent-soft); color: var(--accent); }
+.bell-icon.kind-completed { background: var(--green-soft, var(--gray-soft)); color: var(--green); }
+.bell-icon.kind-handoff { background: var(--amber-soft); color: var(--amber); }
+.bell-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; font-size: 0.86rem; line-height: 1.35; }
+.bell-text time { font-size: 0.75rem; color: var(--muted); }
+.bell-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--accent); }
+.switch { margin-left: auto; position: relative; width: 28px; height: 16px; border-radius: 99px; background: var(--line-strong); flex: none; transition: background 0.15s; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.switch.is-on { background: var(--accent); }
+.switch.is-on::after { transform: translateX(12px); }

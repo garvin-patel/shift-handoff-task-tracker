@@ -2,18 +2,19 @@
 
 PostgreSQL 17, running in Docker. The tables are defined in [`01_schema.sql`](01_schema.sql) and the demo data is in [`02_seed.sql`](02_seed.sql).
 
-## The 9 tables
+## The 10 tables
 
 | Table | What it's for |
 |---|---|
 | `organizations` | Each customer: one hotel (or hospital, warehouse...). It's created when someone signs up. Every user, shift, task and handoff below has an `org_id`, and the app only shows people the rows of their own organization. |
-| `users` | Everyone who logs in. `role` is `employee` or `supervisor`, `department` is e.g. Front Desk or Maintenance, and `usual_shift` is the shift they normally work. |
+| `users` | Everyone who logs in. `role` is `employee` or `supervisor`, `department` is e.g. Front Desk or Maintenance, and `usual_shift` is the shift they normally work. `email_notifications` says whether they also want notifications by email. |
 | `shifts` | A block of work time, such as "Evening". `ended_at` is empty while the shift is still going. Each organization can have only one shift going at a time. |
-| `tasks` | A piece of work: title, priority, status, who it's assigned to, which shift created it, and an optional `due_at` deadline. `routine_id` is set when a routine created it. |
+| `tasks` | A piece of work: title, priority, status, `location` ("Room 312"), who it's assigned to, which shift created it, and an optional `due_at` deadline. `routine_id` is set when a routine created it. |
 | `routines` | Repeating tasks, such as "check the pool every Night". When a shift whose name matches `shift_name` starts, the app creates a task from each active routine, due `due_after_minutes` later. |
 | `task_events` | A task's history. A new row is added every time something about a task changes; old rows are never edited. |
 | `handoffs` | One shift handing over to the next. Each shift can be handed off only once. |
 | `handoff_tasks` | Which tasks were included in a handoff. |
+| `notifications` | One message for one person, such as "Daniel assigned you Room 312 AC broken". `read_at` is empty until they open it. Deleting a user, task or handoff deletes its notifications. |
 | `password_reset_tokens` | "Forgot password" links. Only a SHA-256 hash of each link's secret is stored. A link expires after an hour and works once. |
 
 ## How they connect
@@ -63,8 +64,18 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
         timestamptz completed_at
+        text location
         timestamptz due_at
         int routine_id FK
+    }
+    notifications {
+        int id PK
+        int user_id FK
+        text kind
+        text message
+        int task_id FK
+        int handoff_id FK
+        timestamptz read_at
     }
     routines {
         int id PK
@@ -104,6 +115,8 @@ erDiagram
     users  ||--o{ password_reset_tokens : "asks to reset"
     organizations ||--o{ routines : "owns"
     routines |o--o{ tasks          : "creates"
+    users    ||--o{ notifications  : "receives"
+    tasks    |o--o{ notifications  : "about"
     users  |o--o{ shifts        : "starts"
     users  ||--o{ tasks         : "creates"
     users  |o--o{ tasks         : "is assigned"
@@ -143,6 +156,8 @@ The database also enforces these rules:
 | A routine creates at most one task per shift | Two tasks with the same `routine_id` in the same shift |
 | A routine has a title and a shift name, and is due 1 minute to 24 hours after the shift starts | A blank title or shift name; `due_after_minutes` of 0 or 1441 |
 | A task can't be due before it was created | `due_at` earlier than `created_at` |
+| A location, if given, is 1 to 100 characters | A blank location, or one over 100 characters |
+| A notification is one of 4 kinds, for a real user, with a message | `kind` of `spam`, a blank message, an unknown user, or read before it was created |
 | Every user, shift, task and handoff belongs to an organization | `org_id` empty, or pointing at an organization that doesn't exist |
 | An organization needs a name | A blank name |
 | A reset link expires after it's created, and can't be stored twice | `expires_at` earlier than `created_at`; the same `token_hash` twice |
@@ -234,8 +249,9 @@ Every line should say `PASS`. The tests don't change any data.
 | `organizations` | 1 customer: Grand Harbor Hotel. Everything below belongs to it. Sign up at `/#/signup` to create a second one and see that the two never see each other's data. |
 | `users` | 9 staff, one supervisor per shift. Morning: Maria Lopez (supervisor), Aisha Khan, Tom Nguyen. Evening: Daniel Brooks (supervisor), James Carter, Priya Shah, Marcus Reed. Night: Sofia Rossi (supervisor), Leo Park. |
 | `shifts` | Evening (yesterday, ended), Morning (today, ended), and Evening (today, started 1 hour ago and still going) |
+| `notifications` | 6 that match the story: James has 2 unread (a note on Room 312 and the cash drawer assigned to him), and Marcus, Priya and Daniel have some too. Sign in as James to see the bell. |
 | `routines` | 3, one per shift: walk the floors (Morning), count the cash drawer (Evening), check the pool chemicals (Night) |
-| `tasks` | 8 hotel tasks, including "Room 312 AC broken" (overdue) and the VIP amenity (due at 7 PM). Tasks 7 and 8 were created by the Evening and Morning routines. |
+| `tasks` | 8 hotel tasks, each with a location, including "Room 312 AC broken" (overdue) and the VIP amenity (due at 7 PM). Tasks 7 and 8 were created by the Evening and Morning routines. |
 | `handoffs` | 2 handoffs, each with a note: Evening → Morning (3 tasks) and Morning → the current Evening (Room 312 and the elevator). Both are acknowledged. Room 312 and the elevator appear in both, so the Insights page lists them as stuck across shifts. |
 
 **Logging in:** every demo user's password is `password123`, for example `maria.lopez@example.com` / `password123`. The sign-in page shows two of them (Daniel and James) as one-click buttons. This works right after a reset, with nothing else to run. The password is public in this repo, so use this seed for local demos only, never for a deployed database.

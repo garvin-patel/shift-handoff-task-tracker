@@ -47,7 +47,7 @@ def end_shift(shift_id: int, db: DbSession, user: Supervisor, data: ShiftEnd | N
 
     The body is optional: `{"note": "..."}` adds a message for the next shift.
     """
-    return HandoffOut.model_validate(svc.end_shift(db, user.org_id, shift_id, note=data.note if data else None))
+    return HandoffOut.model_validate(svc.end_shift(db, user.org_id, shift_id, note=data.note if data else None, actor=user))
 
 
 @router.post("/{shift_id}/handoff", response_model=HandoffOut)
