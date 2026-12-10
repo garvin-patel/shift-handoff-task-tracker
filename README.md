@@ -31,8 +31,8 @@ A shift change never closes a task. Every task keeps a full history of who creat
 | Frontend | React + TypeScript |
 | Backend | Python + FastAPI (REST API) |
 | Database | PostgreSQL 17 |
-| Testing | pytest, integration tests and manual walkthroughs |
-| Environment | Docker |
+| Testing | pytest, SQL constraint tests and manual walkthroughs, run on every pull request by GitHub Actions |
+| Environment | Docker Compose: database, API and web server |
 
 ## Project status
 
@@ -43,13 +43,15 @@ A shift change never closes a task. Every task keeps a full history of who creat
 | Login (password hashing + JWT) and supervisor/employee roles | ✅ Done |
 | Backend API | ✅ Done |
 | Frontend, connected to the backend | ✅ Done |
-| Deployment | ⏳ Planned |
+| Tests: 47 pytest tests, 61 database checks, 7 manual browser checks | ✅ All passing |
+| Continuous integration (GitHub Actions) | ✅ Done |
+| Deployment: the whole app in Docker with one command | ✅ Done |
 
-Our goal is to be feature complete by November 15 and ready to demo by November 30, 2026.
+The project is complete for the final presentation on December 10, 2026.
 
 ## Getting started
 
-You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [Node.js](https://nodejs.org/) 20 or newer.
+You only need [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
 ```bash
 git clone https://github.com/garvin-patel/shift-handoff-task-tracker.git
@@ -63,19 +65,35 @@ cd shift-handoff-task-tracker
 cp .env.example .env
 ```
 
-Edit `.env` and set your own password, then start the database and the API:
+Edit `.env` and set your own password, then start everything:
+
+```bash
+docker compose up -d --build
+```
+
+This starts three containers:
+
+| Container | Address | What it is |
+|---|---|---|
+| `web` | **http://localhost:3000** | The app. nginx serves the built React files and forwards API requests to `api`. |
+| `api` | http://localhost:8000 (`/docs` for the interactive API page) | FastAPI |
+| `db` | localhost:5432 | PostgreSQL 17, loaded with hotel demo data, including the Room 312 task |
+
+Open **http://localhost:3000** and pick a demo account. There are 9 staff across the Morning, Evening and Night shifts, with one supervisor per shift (Maria, Daniel and Sofia). Every demo password is `password123`. For how to connect, reset and test the database, see the [database guide](database/README.md).
+
+To reset to fresh demo data (do this right before a demo, so the times look current):
+
+```bash
+docker compose down -v
+```
 
 ```bash
 docker compose up -d
 ```
 
-This starts PostgreSQL with hotel demo data (including the Room 312 task) and the API at http://localhost:8000. Then start the frontend in a second terminal:
+**Changing the frontend?** Run `cd frontend && npm install && npm run dev` for a dev server at http://localhost:5173 that reloads as you edit. It uses the API on port 8000.
 
-```bash
-cd frontend && npm install && npm run dev
-```
-
-Open http://localhost:5173 and pick a demo account. There are 9 staff across the Morning, Evening and Night shifts, with one supervisor per shift (Maria, Daniel and Sofia). Every demo password is `password123`. For how to connect, reset and test the database, see the [database guide](database/README.md).
+**Using it for real staff?** In `.env`, set `APP_ENV=production`, a long random `JWT_SECRET`, and `DEMO_ACCOUNTS=false` (hides the demo accounts on the sign-in page), then rebuild with `docker compose up -d --build`.
 
 ## Repository layout
 
@@ -84,7 +102,8 @@ frontend/          React + TypeScript app (see frontend/README.md)
 backend/           FastAPI app and its tests (see backend/README.md)
 database/          Tables, demo data and tests (see database/README.md)
 docs/              Project documents, such as the test plan
-docker-compose.yml Starts the database and API in Docker
+docker-compose.yml Starts the database, API and web server in Docker
+.github/workflows/ CI: runs every test on each pull request
 .env.example       Template for your local settings (copy it to .env)
 ```
 
@@ -107,4 +126,5 @@ docker-compose.yml Starts the database and API in Docker
 
 - Work on a branch (`feature/...` or `docs/...`) and open a pull request. Never commit directly to `main`.
 - Start every commit message with `feat:`, `fix:` or `docs:`.
+- Wait for the green CI checks on your pull request before merging.
 - Never commit `.env`. It holds your passwords.

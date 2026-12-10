@@ -29,5 +29,17 @@ services:
       db:
         condition: service_healthy
 
+  web:
+    build:
+      context: ./frontend
+      args:
+        # Shows the one-click demo accounts on the sign-in page. Set DEMO_ACCOUNTS=false in .env for real use.
+        VITE_DEMO_ACCOUNTS: ${DEMO_ACCOUNTS:-true}
+    container_name: shift_handoff_web
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+
 volumes:
   pgdata:
