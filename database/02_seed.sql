@@ -103,13 +103,20 @@ INSERT INTO task_events (task_id, user_id, action, old_value, new_value, created
 
 -- Evening (shift 1) hands off to Morning (shift 2): the tasks not yet completed at 23:00.
 -- Maria, the morning supervisor, acknowledged it when her shift started.
-INSERT INTO handoffs (id, from_shift_id, to_shift_id, created_at, acknowledged_by, acknowledged_at) VALUES
-  (1, 1, 2, pg_temp.at(-1, '22:55'), 1, pg_temp.at(0, '07:10'));
+-- Morning (shift 2) then hands off to the current Evening (shift 3), acknowledged by Daniel.
+-- Room 312 and the elevator are in both, so the Insights page shows them as stuck across shifts.
+INSERT INTO handoffs (id, from_shift_id, to_shift_id, created_at, acknowledged_by, acknowledged_at, note) VALUES
+  (1, 1, 2, pg_temp.at(-1, '22:55'), 1, pg_temp.at(0, '07:10'),
+   'Quiet night overall. The Room 312 guest was moved to 318 and is fine there; Marcus ordered the AC part. Room 205 asked about a late checkout. Please confirm with them by 9 AM.'),
+  (2, 2, 3, pg_temp.at(0, '14:55'), 5, pg_temp.at(0, '15:10'),
+   'Room 205 late checkout is approved. The AC part for 312 is delayed until this afternoon, so keep the guest in 318 tonight. Elevator is still grinding; call the service company if it gets louder.');
 
 INSERT INTO handoff_tasks (handoff_id, task_id) VALUES
   (1, 1),
   (1, 3),
-  (1, 4);
+  (1, 4),
+  (2, 1),
+  (2, 4);
 
 -- We inserted explicit ids, so move each SERIAL counter past them.
 -- Otherwise the app's first INSERT would try id 1 and fail.

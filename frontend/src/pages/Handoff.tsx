@@ -10,13 +10,14 @@ import type { Handoff as HandoffT, HandoffSummary, ShiftName, Task } from "../ty
 
 export default function Handoff() {
   const { isSupervisor } = useAuth();
-  const { shift, incoming, loaded, refresh } = useAppData();
+  const { shift, incoming, loaded, refresh, version } = useAppData();
   const toast = useToast();
   const [history, setHistory] = useState<HandoffSummary[] | null>(null);
   const [unfinished, setUnfinished] = useState<Task[]>([]);
   const [ending, setEnding] = useState(false);
   const [nextName, setNextName] = useState(nextShiftName(shift?.name));
   const [startNext, setStartNext] = useState(true);
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   const loadPage = () =>
@@ -26,6 +27,8 @@ export default function Handoff() {
     });
 
   useEffect(() => { loadPage().catch((e) => toast(e.message, "error")); }, [toast]);
+  // Live update: keep the history and the carry-over count current.
+  useEffect(() => { if (version > 0) loadPage().catch(() => {}); }, [version]);
   useEffect(() => setNextName(nextShiftName(shift?.name)), [shift?.name]);
 
   async function act(change: () => Promise<unknown>, success: string) {
@@ -46,12 +49,12 @@ export default function Handoff() {
   async function endShift() {
     const ended = shift!;
     const ok = await act(async () => {
-      await api.endShift(ended.id);
+      await api.endShift(ended.id, note.trim());
       if (startNext) await api.startShift(nextName);
     }, startNext
       ? `${ended.name} shift ended. ${plural(unfinished.length, "task")} handed to ${nextName}.`
       : `${ended.name} shift ended. ${plural(unfinished.length, "task")} will go to the next shift.`);
-    if (ok) setEnding(false);
+    if (ok) { setEnding(false); setNote(""); }
   }
 
   if (!loaded) return <Skeleton rows={3} />;
@@ -126,6 +129,11 @@ export default function Handoff() {
               </ul>
             </>
           )}
+          <label className="field">
+            <span>Note for the next shift <em>optional</em></span>
+            <textarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)}
+              placeholder="Anything they should know: guests to watch for, calls to return, what's already been tried" />
+          </label>
           <label className="check">
             <input type="checkbox" checked={startNext} onChange={(e) => setStartNext(e.target.checked)} />
             Start the next shift right away
@@ -154,7 +162,9 @@ function IncomingCard({ handoff: h, busy, onAcknowledge }: { handoff: HandoffT; 
           <h3>{plural(h.task_count, "task")} handed over</h3>
           <p className="muted">Ended {clockTime(h.created_at)} · {timeAgo(h.created_at)}{done > 0 && ` · ${done} done since`}</p>
         </div>
+        <Link to={`/handoffs/${h.id}/report`} className="btn btn-ghost btn-sm" title="Open a printable report"><Icon name="print" size={15} /> Report</Link>
       </div>
+      <HandoffNote handoff={h} />
       {h.tasks.length === 0 ? (
         <p className="muted">The previous shift finished everything.</p>
       ) : (
@@ -215,7 +225,7 @@ function HistoryRow({ summary: h }: { summary: HandoffSummary }) {
       <button className="history-summary" onClick={toggle} aria-expanded={open}>
         <span className="history-shifts"><strong>{h.from_shift.name}</strong> → {h.to_shift?.name ?? <span className="muted">not started</span>}</span>
         <span className="muted" title={fullDate(h.created_at)}>{fullDate(h.created_at)}</span>
-        <span>{plural(h.task_count, "task")}</span>
+        <span>{plural(h.task_count, "task")}{h.note && <span className="has-note" title="Has a note"><Icon name="note" size={13} /></span>}</span>
         {h.acknowledged_at ? (
           <span className="pill status-completed"><span className="dot" />Acknowledged by {h.acknowledged_by_user?.name}</span>
         ) : (
@@ -225,15 +235,35 @@ function HistoryRow({ summary: h }: { summary: HandoffSummary }) {
       </button>
       {open && (
         <div className="history-detail">
-          {!detail ? <Skeleton rows={1} /> : detail.tasks.length === 0 ? <p className="muted">No tasks were handed over.</p> : (
-            <ul className="mini-list">
-              {detail.tasks.map((t) => (
-                <li key={t.id}><Link to={`/tasks/${t.id}`}>{t.title}</Link> <StatusPill status={t.status} /></li>
-              ))}
-            </ul>
+          {!detail ? <Skeleton rows={1} /> : (
+            <>
+              <HandoffNote handoff={detail} />
+              {detail.tasks.length === 0 ? <p className="muted">No tasks were handed over.</p> : (
+                <ul className="mini-list">
+                  {detail.tasks.map((t) => (
+                    <li key={t.id}><Link to={`/tasks/${t.id}`}>{t.title}</Link> <StatusPill status={t.status} /></li>
+                  ))}
+                </ul>
+              )}
+              <Link to={`/handoffs/${h.id}/report`} className="btn btn-ghost btn-sm"><Icon name="print" size={15} /> Printable report</Link>
+            </>
           )}
         </div>
       )}
     </li>
+  );
+}
+
+// The supervisor's message, shown like a sticky note at the top of the handoff.
+export function HandoffNote({ handoff: h }: { handoff: HandoffSummary }) {
+  if (!h.note) return null;
+  return (
+    <blockquote className="handoff-note">
+      <Icon name="note" size={15} />
+      <div>
+        <p>{h.note}</p>
+        <cite>Note from the {h.from_shift.name} shift</cite>
+      </div>
+    </blockquote>
   );
 }

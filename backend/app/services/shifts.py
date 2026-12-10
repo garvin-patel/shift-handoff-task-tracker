@@ -82,7 +82,7 @@ def start_shift(db: Session, name: str, actor: User) -> Shift:
     return get_shift(db, shift.id)
 
 
-def end_shift(db: Session, shift_id: int) -> Handoff:
+def end_shift(db: Session, shift_id: int, note: str | None = None) -> Handoff:
     lock_shifts(db)
     shift = db.get(Shift, shift_id, with_for_update=True)
     if shift is None:
@@ -92,6 +92,8 @@ def end_shift(db: Session, shift_id: int) -> Handoff:
 
     shift.ended_at = utcnow()
     handoff = _snapshot_handoff(db, shift)
+    if note is not None:
+        handoff.note = note
     db.commit()
     return get_handoff(db, handoff.id)
 

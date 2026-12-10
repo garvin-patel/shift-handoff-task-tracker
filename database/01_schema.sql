@@ -59,6 +59,8 @@ CREATE TABLE handoffs (
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   acknowledged_by  INTEGER REFERENCES users(id),
   acknowledged_at  TIMESTAMPTZ,
+  -- Optional message from the supervisor who ended the shift ("VIP arrives at 2 AM").
+  note             TEXT CHECK (note IS NULL OR length(note) BETWEEN 1 AND 2000),
   CONSTRAINT handoffs_not_to_self CHECK (to_shift_id IS NULL OR to_shift_id <> from_shift_id)
 );
 

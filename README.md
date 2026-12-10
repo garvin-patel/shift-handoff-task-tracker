@@ -24,6 +24,12 @@ Today that information lives in verbal handovers, notebooks, group chats and spr
 
 A shift change never closes a task. Every task keeps a full history of who created it, who changed it, and when.
 
+**Extras beyond the proposal:**
+- **Handoff notes.** The supervisor ending a shift can leave a message ("VIP arrives at 2 AM"), shown at the top of the next shift's handoff.
+- **Insights.** Live numbers: unfinished and high-priority work, tasks stuck across 2 or more shifts, who's carrying the most, average time to fix, and how fast handoffs get read.
+- **Live updates.** Every screen picks up teammates' changes within 15 seconds, with no refresh needed.
+- **Printable handoff report.** A clean page per handoff, with a "Seen" checkbox for each task, to print or save as a PDF.
+
 ## Tech stack
 
 | Part | Technology |
@@ -43,7 +49,8 @@ A shift change never closes a task. Every task keeps a full history of who creat
 | Login (password hashing + JWT) and supervisor/employee roles | ✅ Done |
 | Backend API | ✅ Done |
 | Frontend, connected to the backend | ✅ Done |
-| Tests: 47 pytest tests, 61 database checks, 7 manual browser checks | ✅ All passing |
+| Extras: handoff notes, Insights page, live updates, printable handoff report | ✅ Done |
+| Tests: 53 pytest tests, 64 database checks, 7 manual browser checks | ✅ All passing |
 | Continuous integration (GitHub Actions) | ✅ Done |
 | Deployment: the whole app in Docker with one command | ✅ Done |
 

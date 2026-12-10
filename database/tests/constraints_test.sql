@@ -169,7 +169,15 @@ INSERT INTO checks (check_name, expect, stmt) VALUES
   ('valid: usual shift Night', 'accepted',
      $$INSERT INTO users (name, email, password_hash, usual_shift) VALUES ('N', 'night@example.com', 'x', 'Night')$$),
   ('invalid usual shift ''Afternoon'' rejected', 'check_violation',
-     $$INSERT INTO users (name, email, password_hash, usual_shift) VALUES ('A', 'aft@example.com', 'x', 'Afternoon')$$);
+     $$INSERT INTO users (name, email, password_hash, usual_shift) VALUES ('A', 'aft@example.com', 'x', 'Afternoon')$$),
+
+  -- handoffs.note
+  ('valid: handoff note', 'accepted',
+     $$UPDATE handoffs SET note = 'VIP arrives at 2 AM' WHERE id = (SELECT handoff_id FROM fx)$$),
+  ('empty handoff note rejected', 'check_violation',
+     $$UPDATE handoffs SET note = '' WHERE id = (SELECT handoff_id FROM fx)$$),
+  ('handoff note over 2000 characters rejected', 'check_violation',
+     $$UPDATE handoffs SET note = repeat('x', 2001) WHERE id = (SELECT handoff_id FROM fx)$$);
 
 -- Run each check and record PASS or FAIL. Every statement is undone right after
 -- it runs (by raising 'undo'), so one check can never affect the next.

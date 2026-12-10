@@ -1,5 +1,5 @@
 // The only file that talks to the backend. Every request sends the saved login token.
-import type { Handoff, HandoffSummary, NewTask, NewUser, Priority, Shift, Status, Task, TaskDetail, TaskEvent, User } from "../types";
+import type { Handoff, HandoffSummary, Insights, NewTask, NewUser, Priority, Shift, Status, Task, TaskDetail, TaskEvent, User } from "../types";
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8000";
 const TOKEN_KEY = "token";
@@ -77,10 +77,12 @@ export const api = {
 
   currentShift: () => request<Shift | null>("GET", "/shifts/current"),
   startShift: (name: string) => request<Shift>("POST", "/shifts", { name }),
-  endShift: (id: number) => request<Handoff>("POST", `/shifts/${id}/end`),
+  endShift: (id: number, note?: string) => request<Handoff>("POST", `/shifts/${id}/end`, { note: note || null }),
 
   handoffs: () => request<HandoffSummary[]>("GET", "/handoffs"),
   handoff: (id: number) => request<Handoff>("GET", `/handoffs/${id}`),
   incomingHandoff: () => request<Handoff | null>("GET", "/handoffs/incoming"),
   acknowledge: (id: number) => request<Handoff>("POST", `/handoffs/${id}/acknowledge`),
+
+  insights: () => request<Insights>("GET", "/reports/insights"),
 };

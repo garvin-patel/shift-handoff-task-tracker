@@ -100,6 +100,18 @@ class ShiftStart(BaseModel):
     name: str = Field(min_length=1, max_length=50, examples=["Morning", "Evening", "Night"])
 
 
+class ShiftEnd(BaseModel):
+    # Optional message for the next shift. Blank text counts as no note.
+    note: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("note")
+    @classmethod
+    def blank_is_none(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return v.strip() or None
+
+
 class ShiftOut(ORMModel):
     id: int
     name: str
@@ -199,8 +211,56 @@ class HandoffSummary(ORMModel):
     acknowledged_by_user: UserBrief | None
     acknowledged_at: datetime | None
     task_count: int
+    note: str | None = None
 
 
 class HandoffOut(HandoffSummary):
     # Tasks carried over, with their *current* state.
     tasks: list[TaskOut]
+
+
+# ---------- Insights ----------
+
+
+class TaskBrief(BaseModel):
+    id: int
+    title: str
+    priority: str
+    status: str
+    created_at: datetime
+
+
+class CarriedTask(TaskBrief):
+    times_handed_over: int
+
+
+class CountByName(BaseModel):
+    name: str
+    count: int
+
+
+class HandoffPoint(BaseModel):
+    id: int
+    shift_name: str
+    created_at: datetime
+    task_count: int
+    acknowledged: bool
+
+
+class Insights(BaseModel):
+    open: int
+    in_progress: int
+    completed: int
+    unfinished_high: int
+    unassigned_unfinished: int
+    completed_last_24h: int
+    created_last_24h: int
+    avg_hours_to_complete: float | None
+    avg_minutes_to_acknowledge: float | None
+    handoffs_total: int
+    handoffs_acknowledged: int
+    oldest_unfinished: list[TaskBrief]
+    carried_over: list[CarriedTask]
+    by_department: list[CountByName]
+    by_person: list[CountByName]
+    recent_handoffs: list[HandoffPoint]

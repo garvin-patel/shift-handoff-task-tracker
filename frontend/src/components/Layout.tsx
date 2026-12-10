@@ -16,7 +16,7 @@ export default function Layout() {
 }
 
 function Shell() {
-  const { shift, incoming, refresh } = useAppData();
+  const { shift, incoming, refresh, lastSync } = useAppData();
   const { pathname } = useLocation();
   const [changingPassword, setChangingPassword] = useState(false);
   const handoffWaiting = !!incoming && !incoming.acknowledged_at;
@@ -33,6 +33,7 @@ function Shell() {
         <Icon name="handoff" /><span>Handoff</span>
         {handoffWaiting && <span className="nav-badge" aria-label="New handoff to review">New</span>}
       </NavLink>
+      <NavLink to="/insights" className="nav-link"><Icon name="chart" /><span>Insights</span></NavLink>
       <NavLink to="/team" className="nav-link"><Icon name="team" /><span>Team</span></NavLink>
     </>
   );
@@ -50,6 +51,9 @@ function Shell() {
               <span>{shift ? `Since ${clockTime(shift.started_at)}` : "A supervisor starts the next one"}</span>
             </div>
           </div>
+          <p className="sync-note" title="The app checks for teammates' changes every 15 seconds">
+            <span className="sync-dot" /> Live{lastSync && ` · updated ${clockTime(lastSync.toISOString())}`}
+          </p>
           <UserMenu onChangePassword={() => setChangingPassword(true)} />
         </div>
       </aside>

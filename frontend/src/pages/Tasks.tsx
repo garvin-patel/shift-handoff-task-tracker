@@ -38,7 +38,7 @@ function sortTasks(tasks: Task[]) {
 
 export default function Tasks() {
   const { user, isSupervisor } = useAuth();
-  const { shift, incoming, departments } = useAppData();
+  const { shift, incoming, departments, version } = useAppData();
   const toast = useToast();
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [error, setError] = useState("");
@@ -48,9 +48,10 @@ export default function Tasks() {
   const [department, setDepartment] = useState("");
   const [creating, setCreating] = useState(false);
 
+  // Reloads on every live update, so changes made by teammates appear without a refresh.
   useEffect(() => {
-    api.tasks().then(setTasks).catch((e) => setError(e.message));
-  }, []);
+    api.tasks().then((t) => { setTasks(t); setError(""); }).catch((e) => setError(e.message));
+  }, [version]);
 
   function changeView(next: View) {
     setView(next);
