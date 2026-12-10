@@ -14,6 +14,11 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def as_utc(dt: datetime) -> datetime:
+    """Times without a time zone are taken as UTC. SQLite (used by the fast tests) drops the zone."""
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
 def not_found(what: str, id_: int) -> HTTPException:
     return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"{what} {id_} not found")
 

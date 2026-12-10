@@ -6,6 +6,7 @@ The SQL files are the source of truth for the real database; keep these in sync 
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -72,6 +73,31 @@ class Shift(Base):
     started_by_user: Mapped[User | None] = relationship(foreign_keys=[started_by])
 
 
+class Routine(Base):
+    """A repeating task, created automatically when a shift with a matching name starts."""
+
+    __tablename__ = "routines"
+    __table_args__ = (
+        CheckConstraint("priority IN ('low', 'medium', 'high')", name="routines_priority_check"),
+        CheckConstraint("due_after_minutes BETWEEN 1 AND 1440", name="routines_due_after_minutes_check"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"))
+    title: Mapped[str] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
+    priority: Mapped[str] = mapped_column(Text, default="medium", server_default="medium")
+    assigned_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    assigned_department: Mapped[str | None] = mapped_column(Text)
+    shift_name: Mapped[str] = mapped_column(Text)
+    due_after_minutes: Mapped[int | None] = mapped_column(Integer)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    assignee: Mapped[User | None] = relationship(foreign_keys=[assigned_user_id])
+
+
 class Task(Base):
     __tablename__ = "tasks"
     __table_args__ = (
@@ -92,6 +118,8 @@ class Task(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    routine_id: Mapped[int | None] = mapped_column(ForeignKey("routines.id", ondelete="SET NULL"))
 
     assignee: Mapped[User | None] = relationship(foreign_keys=[assigned_user_id])
     creator: Mapped[User] = relationship(foreign_keys=[created_by])

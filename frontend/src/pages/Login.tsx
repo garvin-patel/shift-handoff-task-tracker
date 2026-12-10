@@ -5,18 +5,12 @@ import { Avatar, Icon, Logo } from "../components/ui";
 import { SHIFT_HOURS } from "../format";
 import type { ShiftName } from "../types";
 
-// The seed users from database/02_seed.sql, grouped by their usual shift. Shown only on the dev server.
+// Two seed users from database/02_seed.sql: one supervisor and one employee, to show both views.
+// The rest of the demo staff still exist and can sign in with the same password.
 const DEMO_PASSWORD = "password123";
 const DEMO_TEAM: { shift: ShiftName; people: [name: string, email: string, role: string][] }[] = [
-  { shift: "Morning", people: [
-    ["Maria Lopez", "maria.lopez", "Supervisor"], ["Aisha Khan", "aisha.khan", "Housekeeping"], ["Tom Nguyen", "tom.nguyen", "Maintenance"],
-  ] },
   { shift: "Evening", people: [
     ["Daniel Brooks", "daniel.brooks", "Supervisor"], ["James Carter", "james.carter", "Front Desk"],
-    ["Priya Shah", "priya.shah", "Housekeeping"], ["Marcus Reed", "marcus.reed", "Maintenance"],
-  ] },
-  { shift: "Night", people: [
-    ["Sofia Rossi", "sofia.rossi", "Supervisor"], ["Leo Park", "leo.park", "Maintenance"],
   ] },
 ];
 

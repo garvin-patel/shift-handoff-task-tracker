@@ -4,8 +4,8 @@ import { ApiError, api } from "../api/client";
 import { useAppData } from "../appData";
 import { useAuth } from "../auth";
 import { useToast } from "../components/Toast";
-import { Avatar, EmptyState, Icon, PriorityTag, Skeleton, StatusPill } from "../components/ui";
-import { PRIORITY_LABEL, STATUS_LABEL, fullDate, plural, timeAgo } from "../format";
+import { Avatar, DueTag, EmptyState, Icon, PriorityTag, Skeleton, StatusPill } from "../components/ui";
+import { PRIORITY_LABEL, STATUS_LABEL, fromLocalInput, fullDate, plural, timeAgo, toLocalInput } from "../format";
 import type { Priority, Status, TaskDetail as Detail, TaskEvent, User } from "../types";
 
 const STATUSES: Status[] = ["open", "in_progress", "completed"];
@@ -66,6 +66,12 @@ export default function TaskDetail() {
               <div className="task-badges">
                 <StatusPill status={task.status} />
                 <PriorityTag priority={task.priority} />
+                <DueTag due={task.due_at} status={task.status} />
+                {task.routine_id && (
+                  <Link to="/routines" className="tag tag-routine" title="Created automatically when the shift started">
+                    <Icon name="repeat" size={12} /> From a routine
+                  </Link>
+                )}
                 {task.handoff_ids.length > 0 && (
                   <span className="tag tag-handover">Carried over {plural(task.handoff_ids.length, "time")}</span>
                 )}
@@ -118,6 +124,16 @@ export default function TaskDetail() {
               <PriorityTag priority={task.priority} />
             )}
           </Fact>
+          <Fact label="Due">
+            {canEdit ? (
+              <DueEditor value={task.due_at}
+                onSave={(iso) => run(() => api.updateTask(task.id, { due_at: iso }), iso ? "Due time set." : "Due time removed.")} />
+            ) : task.due_at ? (
+              <span title={fullDate(task.due_at)}>{fullDate(task.due_at)}</span>
+            ) : (
+              <span className="muted">No deadline</span>
+            )}
+          </Fact>
           <Fact label="Reported by">
             <span className="person"><Avatar name={task.creator.name} size="sm" /> {task.creator.name}</span>
           </Fact>
@@ -142,6 +158,24 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
     <div className="fact">
       <dt>{label}</dt>
       <dd>{children}</dd>
+    </div>
+  );
+}
+
+// Saves when the field loses focus or Enter is pressed, so changing it is one step.
+function DueEditor({ value, onSave }: { value: string | null; onSave: (iso: string | null) => Promise<boolean> }) {
+  const [draft, setDraft] = useState(toLocalInput(value));
+  useEffect(() => setDraft(toLocalInput(value)), [value]);
+  const save = async () => {
+    if (draft === toLocalInput(value)) return;
+    // If it's refused (for example, a time in the past), the error is shown and the old time comes back.
+    if (!(await onSave(fromLocalInput(draft)))) setDraft(toLocalInput(value));
+  };
+  return (
+    <div className="due-edit">
+      <input type="datetime-local" aria-label="Due time" value={draft} onChange={(e) => setDraft(e.target.value)}
+        onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />
+      {value && <button type="button" className="link-btn" onClick={() => { setDraft(""); onSave(null); }}>Remove</button>}
     </div>
   );
 }
@@ -201,6 +235,7 @@ function describe(e: TaskEvent, users: User[]): string {
     case "priority_changed": return `changed the priority from ${priority(e.old_value)} to ${priority(e.new_value)}`;
     case "title_changed": return `renamed it to “${e.new_value}”`;
     case "description_changed": return "updated the details";
+    case "due_changed": return e.new_value ? `set the due time to ${fullDate(e.new_value)}` : "removed the due time";
     case "comment": return "added a note";
     default: return e.action.replace(/_/g, " ");
   }

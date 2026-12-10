@@ -38,7 +38,7 @@ export default function Insights() {
       </header>
 
       <section className="stat-grid" aria-label="Key numbers">
-        <Stat label="Unfinished tasks" value={unfinished} detail={`${data.open} open · ${data.in_progress} in progress`} />
+        <Stat label="Overdue" value={data.overdue} detail={`Past their due time · ${unfinished} unfinished in total`} tone={data.overdue ? "warn" : undefined} />
         <Stat label="High priority, not done" value={data.unfinished_high} detail={data.unassigned_unfinished ? `${data.unassigned_unfinished} unfinished with no owner` : "Every unfinished task has an owner"} tone={data.unfinished_high ? "warn" : undefined} />
         <Stat label="Completed in 24 h" value={data.completed_last_24h} detail={`${data.created_last_24h} reported in the same time`} />
         <Stat label="Average time to fix" value={duration(data.avg_hours_to_complete === null ? null : data.avg_hours_to_complete * 60)} detail="From reported to done, last 7 days" />

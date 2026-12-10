@@ -5,8 +5,8 @@ import { useAppData } from "../appData";
 import { useAuth } from "../auth";
 import NewTaskDialog from "../components/NewTaskDialog";
 import { useToast } from "../components/Toast";
-import { Avatar, EmptyState, Icon, PriorityTag, Skeleton, StatusPill, type IconName } from "../components/ui";
-import { PRIORITY_RANK, plural, timeAgo } from "../format";
+import { Avatar, DueTag, EmptyState, Icon, PriorityTag, Skeleton, StatusPill, type IconName } from "../components/ui";
+import { PRIORITY_RANK, isOverdue, plural, timeAgo } from "../format";
 import type { Status, Task } from "../types";
 
 type View = "board" | "list";
@@ -27,12 +27,13 @@ function savedView(): View {
   }
 }
 
-// Unfinished tasks: highest priority first, then oldest. Done tasks: most recently finished first.
+// Unfinished tasks: overdue first, then highest priority, then oldest. Done tasks: most recently finished first.
 function sortTasks(tasks: Task[]) {
   return [...tasks].sort((a, b) => {
     if ((a.status === "completed") !== (b.status === "completed")) return a.status === "completed" ? 1 : -1;
     if (a.status === "completed") return (b.completed_at ?? "").localeCompare(a.completed_at ?? "");
-    return PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || a.created_at.localeCompare(b.created_at);
+    return Number(isOverdue(b)) - Number(isOverdue(a))
+      || PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || a.created_at.localeCompare(b.created_at);
   });
 }
 
@@ -45,6 +46,8 @@ export default function Tasks() {
   const [view, setView] = useState<View>(savedView);
   const [query, setQuery] = useState("");
   const [mine, setMine] = useState(false);
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [department, setDepartment] = useState("");
   const [creating, setCreating] = useState(false);
 
@@ -64,13 +67,26 @@ export default function Tasks() {
     return sortTasks(
       (tasks ?? [])
         .filter((t) => !mine || t.assigned_user_id === user!.id)
+        .filter((t) => !overdueOnly || isOverdue(t))
         .filter((t) => !department || t.assigned_department === department)
         .filter((t) => !q || `${t.title} ${t.description ?? ""}`.toLowerCase().includes(q)),
     );
-  }, [tasks, query, mine, department, user]);
+  }, [tasks, query, mine, overdueOnly, department, user]);
 
   const count = (status: Status) => tasks?.filter((t) => t.status === status).length ?? 0;
-  const filtered = !!(query || mine || department);
+  const overdueCount = tasks?.filter(isOverdue).length ?? 0;
+  const filtered = !!(query || mine || overdueOnly || department);
+
+  async function exportCsv() {
+    setExporting(true);
+    try {
+      await api.downloadTasksCsv();
+      toast("Downloaded tasks.csv. It opens in Excel or Google Sheets.");
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+    setExporting(false);
+  }
 
   async function changeStatus(task: Task, status: Status) {
     try {
@@ -97,9 +113,15 @@ export default function Tasks() {
           <p className="subtle">
             {shift ? `${shift.name} shift` : "No shift running"}
             {tasks && ` · ${count("open")} open · ${count("in_progress")} in progress`}
+            {overdueCount > 0 && <> · <span className="text-overdue">{overdueCount} overdue</span></>}
           </p>
         </div>
-        <button className="btn btn-primary" onClick={() => setCreating(true)}><Icon name="plus" /> New task</button>
+        <div className="header-actions">
+          <button className="btn btn-ghost" onClick={exportCsv} disabled={exporting} title="Download all tasks as a spreadsheet (CSV)">
+            <Icon name="download" /> {exporting ? "Exporting…" : "Export"}
+          </button>
+          <button className="btn btn-primary" onClick={() => setCreating(true)}><Icon name="plus" /> New task</button>
+        </div>
       </header>
 
       {incoming && !incoming.acknowledged_at && (
@@ -120,6 +142,9 @@ export default function Tasks() {
           {departments.map((d) => <option key={d}>{d}</option>)}
         </select>
         <button className={`chip ${mine ? "is-on" : ""}`} aria-pressed={mine} onClick={() => setMine(!mine)}>My tasks</button>
+        <button className={`chip ${overdueOnly ? "is-on" : ""}`} aria-pressed={overdueOnly} onClick={() => setOverdueOnly(!overdueOnly)}>
+          Overdue{overdueCount > 0 && ` (${overdueCount})`}
+        </button>
         <div className="view-toggle" role="group" aria-label="View">
           {(["board", "list"] as View[]).map((v) => (
             <button key={v} className={view === v ? "is-on" : ""} aria-pressed={view === v} onClick={() => changeView(v)}
@@ -191,7 +216,9 @@ function TaskCard({ task: t, handedOver, canReopen, onStatus }: CardProps) {
     <article className={`task-card prio-edge-${t.priority} ${t.status === "completed" ? "is-done" : ""}`} onClick={() => nav(`/tasks/${t.id}`)}>
       <div className="card-tags">
         <PriorityTag priority={t.priority} />
+        <DueTag due={t.due_at} status={t.status} />
         {handedOver && <span className="tag tag-handover">Handed over</span>}
+        {t.routine_id && <span className="tag tag-routine" title="Created automatically by a routine"><Icon name="repeat" size={12} /> Routine</span>}
       </div>
       <Link to={`/tasks/${t.id}`} className="card-title" onClick={(e) => e.stopPropagation()}>{t.title}</Link>
       <div className="card-foot">
@@ -217,7 +244,7 @@ function TaskTable({ tasks, cardProps }: { tasks: Task[]; cardProps: (t: Task) =
     <div className="panel table-wrap">
       <table className="table">
         <thead>
-          <tr><th>Task</th><th>Priority</th><th>Owner</th><th>Status</th><th>Reported</th><th aria-label="Actions" /></tr>
+          <tr><th>Task</th><th>Priority</th><th>Due</th><th>Owner</th><th>Status</th><th>Reported</th><th aria-label="Actions" /></tr>
         </thead>
         <tbody>
           {tasks.map((t) => {
@@ -227,9 +254,10 @@ function TaskTable({ tasks, cardProps }: { tasks: Task[]; cardProps: (t: Task) =
               <tr key={t.id} onClick={() => nav(`/tasks/${t.id}`)} className={t.status === "completed" ? "is-done" : ""}>
                 <td>
                   <Link to={`/tasks/${t.id}`} className="row-title" onClick={(e) => e.stopPropagation()}>{t.title}</Link>
-                  <span className="row-sub">{t.assigned_department ?? "No department"}{handedOver && " · Handed over"}</span>
+                  <span className="row-sub">{t.assigned_department ?? "No department"}{handedOver && " · Handed over"}{t.routine_id && " · Routine"}</span>
                 </td>
                 <td><PriorityTag priority={t.priority} /></td>
+                <td>{t.due_at ? <DueTag due={t.due_at} status={t.status} /> : <span className="subtle">—</span>}</td>
                 <td>{t.assignee ? <span className="person"><Avatar name={t.assignee.name} size="sm" /> {t.assignee.name}</span> : <span className="subtle">Unassigned</span>}</td>
                 <td><StatusPill status={t.status} /></td>
                 <td className="subtle">{timeAgo(t.created_at)}</td>

@@ -8,15 +8,15 @@ Everything is built and every test passes (Dec 10 2026).
 
 | Coverage | Tests | Meaning |
 |---|---|---|
-| ✅ | 35 | An automated test checks this. |
-| 🧑 | 8 | Manual, checked in the browser. All 8 passed on Dec 10 2026. |
+| ✅ | 39 | An automated test checks this. |
+| 🧑 | 9 | Manual, checked in the browser. All 9 passed on Dec 10 2026. |
 
 There are no partly covered (🟡) or untested (⬜) items left. The 9 earlier gaps are now covered by [`backend/tests/test_plan_gaps.py`](../backend/tests/test_plan_gaps.py), where each test is named after its item (for example `test_4_3_...`).
 
 **Where the automated tests are:**
-- [`backend/tests/`](../backend/tests/) has 60 pytest tests. They send real requests through the API (using FastAPI's `TestClient`) and check what comes back. So one test usually covers both a "unit" item and an "integration" item below.
-- [`database/tests/constraints_test.sql`](../database/tests/constraints_test.sql) has 74 checks that the database enforces its rules.
-- **GitHub Actions** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs all of them on every pull request: pytest on SQLite and on Postgres, the 74 database checks, the frontend type-check, lint and build, and the Docker image builds. A pull request with a red check shouldn't be merged.
+- [`backend/tests/`](../backend/tests/) has 68 pytest tests. They send real requests through the API (using FastAPI's `TestClient`) and check what comes back. So one test usually covers both a "unit" item and an "integration" item below.
+- [`database/tests/constraints_test.sql`](../database/tests/constraints_test.sql) has 85 checks that the database enforces its rules.
+- **GitHub Actions** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs all of them on every pull request: pytest on SQLite and on Postgres, the 85 database checks, the frontend type-check, lint and build, and the Docker image builds. A pull request with a red check shouldn't be merged.
 
 **Walkthrough dry run, Oct 29 2026:** all 14 steps of the [Room 312 walkthrough](#manual-shift-change-walkthrough-room-312) passed. They were run through the API on a temporary copy of the seed data, since there was no frontend yet.
 
@@ -338,6 +338,38 @@ The proposal's user stories give supervisors the job of assigning tasks. These t
 4. Clicked **Forgot password?**; the email arrived in Mailpit (http://localhost:8025).
 5. Opened the link and set a new password; Nina was signed in.
 6. The old password and the used link were then refused.
+
+## 9. Do routines, due times and the export work?
+
+**9.1 A routine becomes a task when its shift starts** (integration, Garvin) ✅
+1. A supervisor adds a routine for "Night", due 3 hours after the start, assigned to Leo.
+2. Starting a Morning shift creates nothing. Starting "night" (any capitalization) creates one task, assigned to Leo, due exactly 3 hours after the shift started, with "created" and "assigned" in its history. The next Night creates one more.
+3. A paused routine creates nothing; turned back on, it does again. Deleting a routine keeps the tasks it made.
+
+*Covered by `test_routine_creates_a_task_each_time_its_shift_starts`, `test_paused_routine_creates_nothing_and_can_resume` and `test_deleting_a_routine_keeps_its_tasks`. The seed version is in `test_4_3_...`: Sofia's Night shift gets the pool check. Database rules: checks 75 to 81, 84 and 85.*
+
+**9.2 Only supervisors manage routines, and each organization sees only its own** (integration, Garvin) ✅
+
+*Covered by `test_only_supervisors_manage_routines_and_input_is_checked` and `test_routines_are_kept_per_organization`.*
+
+**9.3 Due times and overdue** (integration, Garvin) ✅
+1. A task can get a due time when created or later, and it can be removed. A time in the past gets `400`. Each change is in the history, once.
+2. `?overdue=true` lists only unfinished tasks past their due time, and Insights counts them.
+
+*Covered by `test_due_time_set_changed_and_removed` and `test_overdue_filter_and_insights`. Database rules: checks 82 and 83.*
+
+**9.4 CSV export** (integration, Garvin) ✅
+The file has a header row and one row per task in your organization only. Commas and line breaks survive, and a title starting with `=` is stored as text so a spreadsheet can't run it as a formula.
+
+*Covered by `test_csv_export`.*
+
+**9.5 In the browser** (manual, Garvin) 🧑
+
+*Passed Dec 10 2026:*
+1. The sign-in page shows two demo accounts. Daniel's board shows "Overdue 31 min" on Room 312, a due time on the VIP amenity and the cash drawer, and **Routine** tags.
+2. On Routines, added "Lock the side entrance doors" for Night, due in 1 h, assigned to Sofia, and paused the pool check.
+3. Ended the Evening shift and started Night: the new routine appeared as a task with "Due in 1 h"; the paused one didn't.
+4. **Export** downloaded the CSV. Setting a due time on the elevator task showed "Due in 2 h" and a history line.
 
 ## Manual shift-change walkthrough: Room 312
 

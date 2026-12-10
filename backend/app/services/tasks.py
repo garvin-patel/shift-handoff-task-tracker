@@ -7,6 +7,7 @@ Every change is recorded in task_events. Actions used (matching the seed data):
   status_changed    old/new_value = statuses
   priority_changed  old/new_value = priorities
   title_changed / description_changed
+  due_changed       old/new_value = ISO times (NULL = no deadline)
   comment           new_value = note text
 
 Tasks are always looked up within the caller's organization. A task from another
@@ -14,12 +15,14 @@ organization is reported as "not found", and only people in the same organizatio
 can be assigned.
 """
 
+from datetime import datetime
+
 from sqlalchemy import case, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import Task, TaskEvent, User, handoff_tasks
 from app.schemas import TaskAssign, TaskCreate, TaskStatus, TaskUpdate
-from app.services.common import bad_request, forbidden, is_supervisor, not_found, utcnow
+from app.services.common import as_utc, bad_request, forbidden, is_supervisor, not_found, utcnow
 from app.services.shifts import get_active_shift
 
 # Sort high -> low priority.
@@ -38,6 +41,20 @@ def _log(db: Session, task: Task, actor: User, action: str, old=None, new=None) 
         TaskEvent(task_id=task.id, user_id=actor.id, action=action, old_value=_str(old), new_value=_str(new))
     )
     return True
+
+
+def _iso(dt: datetime | None) -> str | None:
+    return None if dt is None else as_utc(dt).isoformat()
+
+
+def _future_due(due_at: datetime | None) -> datetime | None:
+    """A new deadline must be in the future. A time without a zone is taken as UTC."""
+    if due_at is None:
+        return None
+    due_at = as_utc(due_at)
+    if due_at <= utcnow():
+        raise bad_request("The due time must be in the future")
+    return due_at
 
 
 def _get_user(db: Session, org_id: int, user_id: int) -> User:
@@ -86,6 +103,7 @@ def list_tasks(
     created_in_shift: int | None = None,
     unfinished: bool | None = None,
     unassigned: bool | None = None,
+    overdue: bool | None = None,
     q: str | None = None,
     limit: int = 50,
     offset: int = 0,
@@ -109,6 +127,8 @@ def list_tasks(
         stmt = stmt.where(Task.assigned_user_id.is_(None))
     elif unassigned is False:
         stmt = stmt.where(Task.assigned_user_id.is_not(None))
+    if overdue is True:
+        stmt = stmt.where(Task.status != TaskStatus.completed, Task.due_at.is_not(None), Task.due_at < utcnow())
     if q:
         pattern = f"%{q}%"
         stmt = stmt.where(or_(Task.title.ilike(pattern), Task.description.ilike(pattern)))
@@ -123,6 +143,7 @@ def create_task(db: Session, data: TaskCreate, actor: User) -> Task:
     assignee = _get_user(db, actor.org_id, data.assigned_user_id) if data.assigned_user_id is not None else None
     department = data.assigned_department or (assignee.department if assignee else None)
     shift = get_active_shift(db, actor.org_id)
+    due_at = _future_due(data.due_at)
 
     task = Task(
         org_id=actor.org_id,
@@ -134,6 +155,7 @@ def create_task(db: Session, data: TaskCreate, actor: User) -> Task:
         assigned_department=department,
         created_by=actor.id,
         created_in_shift=shift.id if shift else None,
+        due_at=due_at,
     )
     db.add(task)
     db.flush()
@@ -174,6 +196,13 @@ def update_task(db: Session, task_id: int, data: TaskUpdate, actor: User) -> Tas
         if data.priority.value != task.priority:
             changed = _log(db, task, actor, "priority_changed", task.priority, data.priority.value)
             task.priority = data.priority.value
+
+    if "due_at" in fields:
+        old = _iso(task.due_at)
+        new_due = _future_due(data.due_at) if _iso(data.due_at) != old else task.due_at
+        if _iso(new_due) != old:
+            changed = _log(db, task, actor, "due_changed", old, _iso(new_due))
+            task.due_at = new_due
 
     if changed:
         task.updated_at = utcnow()

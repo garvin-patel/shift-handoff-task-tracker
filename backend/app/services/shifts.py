@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import Handoff, Shift, Task, User
+from app.services.routines import create_tasks_for_shift
 from app.services.common import conflict, lock_shifts, not_found, utcnow
 
 _HANDOFF_LOAD = (
@@ -82,6 +83,9 @@ def start_shift(db: Session, name: str, actor: User) -> Shift:
     )
     if pending is not None:
         pending.to_shift_id = shift.id
+
+    # Repeating jobs for this shift (e.g. "Check pool chemicals" every Night) become tasks now.
+    create_tasks_for_shift(db, shift, actor)
 
     db.commit()
     return get_shift(db, org_id, shift.id)

@@ -34,6 +34,7 @@ function Shell() {
         <Icon name="handoff" /><span>Handoff</span>
         {handoffWaiting && <span className="nav-badge" aria-label="New handoff to review">New</span>}
       </NavLink>
+      <NavLink to="/routines" className="nav-link"><Icon name="repeat" /><span>Routines</span></NavLink>
       <NavLink to="/insights" className="nav-link"><Icon name="chart" /><span>Insights</span></NavLink>
       <NavLink to="/team" className="nav-link"><Icon name="team" /><span>Team</span></NavLink>
     </>

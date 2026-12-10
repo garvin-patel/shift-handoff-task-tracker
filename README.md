@@ -29,6 +29,11 @@ A shift change never closes a task. Every task keeps a full history of who creat
 - **Add staff.** Supervisors add people from the Team page with a temporary password. Staff change it from their profile menu.
 - **Forgot password.** A one-time link by email that expires after an hour. A wrong or old password is always refused.
 
+**Everyday tools:**
+- **Routines.** Jobs that happen every shift, like "count the cash drawer" every Evening. When that shift starts, each one becomes a task on the board by itself, already assigned and with its due time.
+- **Due times and overdue alerts.** Give a task a deadline ("VIP arrives at 7 PM"). Cards show "Due in 1 h" in amber and "Overdue 30 min" in red, overdue work rises to the top, and an **Overdue** filter and Insights number track it.
+- **Export to CSV.** Download every task as a spreadsheet for Excel or Google Sheets.
+
 **Extras beyond the proposal:**
 - **Handoff notes.** The supervisor ending a shift can leave a message ("VIP arrives at 2 AM"), shown at the top of the next shift's handoff.
 - **Insights.** Live numbers: unfinished and high-priority work, tasks stuck across 2 or more shifts, who's carrying the most, average time to fix, and how fast handoffs get read.
@@ -55,8 +60,9 @@ A shift change never closes a task. Every task keeps a full history of who creat
 | Backend API | ✅ Done |
 | Frontend, connected to the backend | ✅ Done |
 | Sign-up per organization, separate data per customer, password reset by email | ✅ Done |
+| Routines (repeating tasks), due times and overdue alerts, CSV export | ✅ Done |
 | Extras: handoff notes, Insights page, live updates, printable handoff report | ✅ Done |
-| Tests: 60 pytest tests, 74 database checks, 7 manual browser checks | ✅ All passing |
+| Tests: 68 pytest tests, 85 database checks, 9 manual browser checks | ✅ All passing |
 | Continuous integration (GitHub Actions) | ✅ Done |
 | Deployment: the whole app in Docker with one command | ✅ Done |
 
@@ -93,7 +99,7 @@ This starts four containers:
 | `db` | localhost:5432 | PostgreSQL 17, loaded with hotel demo data, including the Room 312 task |
 | `mailpit` | http://localhost:8025 | A test inbox. It catches every email the app sends (password reset links), so nothing reaches real inboxes. |
 
-Open **http://localhost:3000** and pick a demo account. There are 9 staff across the Morning, Evening and Night shifts, with one supervisor per shift (Maria, Daniel and Sofia). Every demo password is `password123`. Or click **Create an account for your team** to sign up your own organization, which starts empty. For how to connect, reset and test the database, see the [database guide](database/README.md).
+Open **http://localhost:3000** and pick one of the two demo accounts: **Daniel** (supervisor) or **James** (employee). The demo hotel has 9 staff across the Morning, Evening and Night shifts, and the others can sign in by typing their email (for example `sofia.rossi@example.com`, the Night supervisor). Every demo password is `password123`. Or click **Create an account for your team** to sign up your own organization, which starts empty. For how to connect, reset and test the database, see the [database guide](database/README.md).
 
 To reset to fresh demo data (do this right before a demo, so the times look current):
 

@@ -32,7 +32,7 @@ Settings are read from the repo-root `.env`.
 
 ### Logging in as the seed users
 
-Every seed user's password is `password123`, and it works right after a reset. There are 9 staff with one supervisor per shift: Morning: Maria Lopez (supervisor), Aisha Khan, Tom Nguyen. Evening: Daniel Brooks (supervisor), James Carter, Priya Shah, Marcus Reed. Night: Sofia Rossi (supervisor), Leo Park. Sign in with, for example, `maria.lopez@example.com` / `password123`. In `/docs`, click **Authorize** and enter the email as the username.
+Every seed user's password is `password123`, and it works right after a reset. There are 9 staff with one supervisor per shift: Morning: Maria Lopez (supervisor), Aisha Khan, Tom Nguyen. Evening: Daniel Brooks (supervisor), James Carter, Priya Shah, Marcus Reed. Night: Sofia Rossi (supervisor), Leo Park. Sign in with, for example, `daniel.brooks@example.com` / `password123`. In `/docs`, click **Authorize** and enter the email as the username.
 
 To change one user's password:
 
@@ -64,7 +64,7 @@ The frontend can read the logged-in user's role from `GET /users/me` to hide but
 cd backend && pytest
 ```
 
-There are 60 tests. `tests/test_accounts.py` covers sign-up, keeping organizations apart, and password reset. `tests/test_plan_gaps.py` holds the ones named after test-plan items, and `tests/test_extras.py` covers handoff notes and Insights. Tests use in-memory SQLite by default (one test, `test_4_3_...`, needs Postgres and is skipped there). GitHub Actions runs them on both on every pull request. To run them against real Postgres, point `TEST_DATABASE_URL` at a **throwaway** database. Its schema is dropped and rebuilt from `01_schema.sql` on every test.
+There are 68 tests. `tests/test_routines.py` covers routines, due times, overdue tasks and the CSV export. `tests/test_accounts.py` covers sign-up, keeping organizations apart, and password reset. `tests/test_plan_gaps.py` holds the ones named after test-plan items, and `tests/test_extras.py` covers handoff notes and Insights. Tests use in-memory SQLite by default (one test, `test_4_3_...`, needs Postgres and is skipped there). GitHub Actions runs them on both on every pull request. To run them against real Postgres, point `TEST_DATABASE_URL` at a **throwaway** database. Its schema is dropped and rebuilt from `01_schema.sql` on every test.
 
 ```bash
 docker compose exec db createdb -U shift shift_handoff_test
@@ -79,6 +79,8 @@ TEST_DATABASE_URL=postgresql+psycopg://shift:<password>@localhost:5432/shift_han
 4. `POST /shifts/{id}/handoff` (optional) builds the handoff early as a preview. It is rebuilt when the shift ends.
 5. The next shift checks `GET /handoffs/incoming`, then calls `POST /handoffs/{id}/acknowledge`.
 
+
+**Routines.** When a shift starts, every active routine whose `shift_name` matches the shift's name (ignoring case and spaces) becomes a task in that shift, in the same transaction as the shift itself. A unique index on `(routine_id, created_in_shift)` makes sure a routine is never doubled.
 ## Endpoints
 
 Every endpoint except `/auth/*` and `/health` needs `Authorization: Bearer <token>`.
@@ -95,10 +97,11 @@ Every endpoint except `/auth/*` and `/health` needs `Authorization: Bearer <toke
 | GET | `/users/me`, `/users`, `/users/{id}` | Current user; list users (`?department=`, `?role=`) |
 | POST | `/users` | Supervisor only: add a staff member `{name, email, password, role, department, usual_shift}`. The password is a temporary one to hand over. |
 | POST | `/users/me/password` | Change your own password `{current_password, new_password}` |
-| GET | `/tasks` | List and filter: `status` (repeatable), `priority`, `assigned_user_id`, `assigned_department`, `created_in_shift`, `unfinished`, `unassigned`, `mine`, `q`, `limit`, `offset` |
-| POST | `/tasks` | Create a task. Only supervisors can set `assigned_user_id`. |
+| GET | `/tasks` | List and filter: `status` (repeatable), `priority`, `assigned_user_id`, `assigned_department`, `created_in_shift`, `unfinished`, `unassigned`, `overdue`, `mine`, `q`, `limit`, `offset` |
+| GET | `/tasks/export` | Download every task in your organization as `tasks.csv` (optional `status` filter) |
+| POST | `/tasks` | Create a task. Only supervisors can set `assigned_user_id`. Optional `due_at`, which must be in the future. |
 | GET | `/tasks/{id}` | Task with full event history and the handoffs it appeared in |
-| PATCH | `/tasks/{id}` | Edit title, description, or priority. Employees: own tasks only, and no priority changes. |
+| PATCH | `/tasks/{id}` | Edit title, description, priority or `due_at` (`null` removes the deadline). Employees: own tasks only, and no priority changes. |
 | PUT | `/tasks/{id}/assignment` | Supervisor only: `{assigned_user_id, assigned_department?}`; send `null` to unassign |
 | PUT | `/tasks/{id}/status` | `{status, comment?}` with status `open`, `in_progress`, or `completed`. Only supervisors can reopen a completed task. |
 | POST | `/tasks/{id}/comments` | Add a note |
@@ -111,6 +114,10 @@ Every endpoint except `/auth/*` and `/health` needs `Authorization: Bearer <toke
 | GET | `/handoffs/incoming` | Handoff received by the current shift |
 | GET | `/handoffs/{id}` | Handoff with its tasks (current state) |
 | POST | `/handoffs/{id}/acknowledge` | Incoming shift confirms receipt |
+| GET | `/routines` | Repeating tasks, grouped by shift |
+| POST | `/routines` | Supervisor only: `{title, shift_name, priority, assigned_user_id, assigned_department, due_after_minutes, description}`. From then on, starting a shift with that name creates the task. |
+| PATCH | `/routines/{id}` | Supervisor only: change any field, or `active: false` to pause it |
+| DELETE | `/routines/{id}` | Supervisor only. Tasks it already made are kept. |
 | GET | `/reports/insights` | Live numbers for the Insights page: task counts, tasks handed over 2+ times, workload by department and person, average time to fix and to acknowledge |
 | GET | `/health` | Database check |
 

@@ -164,6 +164,8 @@ class TaskCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = None
     priority: TaskPriority = TaskPriority.medium
+    # Optional deadline, which must be in the future.
+    due_at: datetime | None = None
     assigned_user_id: int | None = None
     # Defaults to the assignee's department when omitted.
     assigned_department: str | None = Field(default=None, max_length=100)
@@ -175,6 +177,8 @@ class TaskUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = None
     priority: TaskPriority | None = None
+    # Send null to remove the deadline.
+    due_at: datetime | None = None
 
 
 class TaskAssign(BaseModel):
@@ -209,6 +213,8 @@ class TaskOut(ORMModel):
     created_at: datetime
     updated_at: datetime
     completed_at: datetime | None
+    due_at: datetime | None
+    routine_id: int | None
     assignee: UserBrief | None
     creator: UserBrief
 
@@ -228,6 +234,65 @@ class TaskDetail(TaskOut):
     events: list[TaskEventOut]
     # Handoffs this task was carried over in.
     handoff_ids: list[int]
+
+
+# ---------- Routines ----------
+
+
+def _strip_or_none(v: str | None) -> str | None:
+    if v is None:
+        return None
+    return v.strip() or None
+
+
+class RoutineCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    priority: TaskPriority = TaskPriority.medium
+    assigned_user_id: int | None = None
+    assigned_department: str | None = Field(default=None, max_length=100)
+    # Which shift creates it, matched to the started shift's name (case doesn't matter).
+    shift_name: str = Field(min_length=1, max_length=50, examples=["Night"])
+    # Due this many minutes after the shift starts. Leave out for no deadline.
+    due_after_minutes: int | None = Field(default=None, ge=1, le=1440)
+
+    @field_validator("title", "shift_name")
+    @classmethod
+    def not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("cannot be blank")
+        return v.strip()
+
+    _optional = field_validator("description", "assigned_department")(_strip_or_none)
+
+
+class RoutineUpdate(BaseModel):
+    """Partial update; only the fields you send are changed. Set active to false to pause it."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    priority: TaskPriority | None = None
+    assigned_user_id: int | None = None
+    assigned_department: str | None = Field(default=None, max_length=100)
+    shift_name: str | None = Field(default=None, min_length=1, max_length=50)
+    due_after_minutes: int | None = Field(default=None, ge=1, le=1440)
+    active: bool | None = None
+
+    _optional = field_validator("description", "assigned_department")(_strip_or_none)
+
+
+class RoutineOut(ORMModel):
+    id: int
+    title: str
+    description: str | None
+    priority: TaskPriority
+    assigned_user_id: int | None
+    assigned_department: str | None
+    shift_name: str
+    due_after_minutes: int | None
+    active: bool
+    created_at: datetime
+    assignee: UserBrief | None
 
 
 # ---------- Handoffs ----------
@@ -280,6 +345,7 @@ class HandoffPoint(BaseModel):
 
 class Insights(BaseModel):
     open: int
+    overdue: int
     in_progress: int
     completed: int
     unfinished_high: int
