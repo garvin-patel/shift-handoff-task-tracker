@@ -71,7 +71,7 @@ export default function Login() {
         <p className="login-help">New here? Ask your supervisor to add you. They'll give you a temporary password.</p>
       </div>
 
-      {import.meta.env.DEV && (
+      {(import.meta.env.DEV || import.meta.env.VITE_DEMO_ACCOUNTS === "true") && (
         <section className="demo-panel" aria-label="Demo accounts">
           <header>
             <strong>Demo accounts</strong>

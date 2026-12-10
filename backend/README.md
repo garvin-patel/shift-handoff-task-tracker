@@ -64,7 +64,7 @@ The frontend can read the logged-in user's role from `GET /users/me` to hide but
 cd backend && pytest
 ```
 
-Tests use in-memory SQLite by default. To run them against real Postgres, point `TEST_DATABASE_URL` at a **throwaway** database. Its schema is dropped and rebuilt from `01_schema.sql` on every test.
+There are 47 tests. `tests/test_plan_gaps.py` holds the ones named after test-plan items. Tests use in-memory SQLite by default (one test, `test_4_3_...`, needs Postgres and is skipped there). GitHub Actions runs them on both on every pull request. To run them against real Postgres, point `TEST_DATABASE_URL` at a **throwaway** database. Its schema is dropped and rebuilt from `01_schema.sql` on every test.
 
 ```bash
 docker compose exec db createdb -U shift shift_handoff_test

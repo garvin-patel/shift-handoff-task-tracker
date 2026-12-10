@@ -4,20 +4,23 @@ This plan turns the testing strategy in our project proposal (Section 4) into co
 
 ## Status
 
-The backend is built (see [`backend/README.md`](../backend/README.md)). The frontend isn't built yet.
+Everything is built and every test passes (Dec 10 2026).
 
 | Coverage | Tests | Meaning |
 |---|---|---|
-| ✅ | 21 | An automated test already checks this. |
-| 🟡 | 7 | An automated test checks part of it. The gap is noted. |
-| ⬜ | 2 | Not automated yet. |
-| 🧑 | 7 | Manual. Needs the frontend, or is covered by the walkthrough. |
+| ✅ | 30 | An automated test checks this. |
+| 🧑 | 7 | Manual, checked in the browser. All 7 passed on Dec 10 2026. |
+
+There are no partly covered (🟡) or untested (⬜) items left. The 9 earlier gaps are now covered by [`backend/tests/test_plan_gaps.py`](../backend/tests/test_plan_gaps.py), where each test is named after its item (for example `test_4_3_...`).
 
 **Where the automated tests are:**
-- [`backend/tests/`](../backend/tests/) has 38 pytest tests. They send real requests through the API (using FastAPI's `TestClient`) and check what comes back. So one test usually covers both a "unit" item and an "integration" item below.
+- [`backend/tests/`](../backend/tests/) has 47 pytest tests. They send real requests through the API (using FastAPI's `TestClient`) and check what comes back. So one test usually covers both a "unit" item and an "integration" item below.
 - [`database/tests/constraints_test.sql`](../database/tests/constraints_test.sql) has 61 checks that the database enforces its rules.
+- **GitHub Actions** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs all of them on every pull request: pytest on SQLite and on Postgres, the 61 database checks, the frontend type-check, lint and build, and the Docker image builds. A pull request with a red check shouldn't be merged.
 
-**Walkthrough dry run, Oct 29 2026:** all 14 steps of the [Room 312 walkthrough](#manual-shift-change-walkthrough-room-312) passed. They were run through the API on a temporary copy of the seed data, since there's no frontend yet.
+**Walkthrough dry run, Oct 29 2026:** all 14 steps of the [Room 312 walkthrough](#manual-shift-change-walkthrough-room-312) passed. They were run through the API on a temporary copy of the seed data, since there was no frontend yet.
+
+**Browser run, Dec 10 2026:** the 7 manual checks passed in the Docker build of the app (http://localhost:3000), signed in as James, Daniel and Sofia. No bugs were found.
 
 ## Running the tests
 
@@ -56,12 +59,12 @@ docker compose up -d --build
 
 ## 1. Can a user create a task?
 
-**1.1 A valid task is saved with the right defaults** (pytest unit, Garvin) 🟡
+**1.1 A valid task is saved with the right defaults** (pytest unit, Garvin) ✅
 1. Send `POST /tasks` with only a title.
 2. Expect `status = open`, `priority = medium`, and `created_at` filled in.
 3. Expect one `task_events` row with `action = created`.
 
-*Covered by `test_create_task_defaults_and_events`. Gap: that test always sends a priority, so the `medium` default is never checked.*
+*Covered by `test_create_task_defaults_and_events` and `test_1_1_priority_defaults_to_medium`.*
 
 **1.2 Bad input is rejected** (pytest unit, Garvin) ✅
 1. Send `POST /tasks` with each of these: an empty title, priority `urgent`, and an assigned user who doesn't exist.
@@ -81,14 +84,16 @@ docker compose up -d --build
 2. Check that it appears on the dashboard with the right priority and owner, and that it's still there after refreshing the page.
 3. Submit the form with an empty title. Check that a readable error appears.
 
+*Passed Dec 10 2026: "Give the task a short title." appeared, and the new task was still on the board after a refresh.*
+
 ## 2. Can the task status be updated?
 
-**2.1 Allowed changes work and are recorded** (pytest unit, Garvin) 🟡
+**2.1 Allowed changes work and are recorded** (pytest unit, Garvin) ✅
 1. Send `PUT /tasks/{id}/status` to move a task from `open` to `in_progress`, then to `completed`.
 2. After each change, expect a `status_changed` event with the correct `old_value` and `new_value`, and a newer `updated_at`.
 3. After `completed`, expect `completed_at` to be filled in.
 
-*Covered by `test_status_changes`. Gap: that test doesn't check `old_value`, `new_value` or `updated_at`.*
+*Covered by `test_status_changes` and `test_2_1_status_events_record_old_and_new_values`.*
 
 **2.2 An invalid status is rejected** (pytest unit, Garvin) ✅
 1. Send `PUT /tasks/{id}/status` with status `done`.
@@ -96,22 +101,26 @@ docker compose up -d --build
 
 *Covered by `test_status_changes`.*
 
-**2.3 Updating through the API** (integration, Sadbhab) 🟡
+**2.3 Updating through the API** (integration, Sadbhab) ✅
 1. Send a status update, and check the task's row and its new `task_events` row.
 2. Send `PUT /tasks/999/status` for a task that doesn't exist. Expect `404`, not a crash.
 
-*Step 1 is covered by `test_status_changes`. Gap: no test sends a status update for a missing task. The dry run confirmed it does return `404`.*
+*Covered by `test_status_changes` and `test_2_3_status_update_on_missing_task_is_404`.*
 
 **2.4 Updating in the browser** (manual, Arjun) 🧑
 1. Change a task's status on its detail screen.
 2. Check that the dashboard and the task history both show the change.
 3. Check that a second browser shows the change too, after a refresh.
 
+*Passed Dec 10 2026: James moved a task to In progress; Daniel, signed in afterwards, saw it in that column.*
+
 ## 3. Does a completed task stay closed?
 
-**3.1 Ending a shift doesn't change any task's status** (pytest unit, Garvin) ⬜
+**3.1 Ending a shift doesn't change any task's status** (pytest unit, Garvin) ✅
 1. Set up one completed task and one open task, then send `POST /shifts/{id}/end`.
 2. Expect both tasks to keep exactly the status they had.
+
+*Covered by `test_3_1_ending_a_shift_changes_no_task_status`.*
 
 **3.2 Completed tasks are left out of the handoff** (pytest unit, Garvin) ✅
 1. Set up tasks with each status, then end the shift.
@@ -119,15 +128,17 @@ docker compose up -d --build
 
 *Covered by `test_unfinished_tasks_carry_over`.*
 
-**3.3 A completed task stays closed across several shifts** (integration, Sadbhab) 🟡
+**3.3 A completed task stays closed across several shifts** (integration, Sadbhab) ✅
 1. Complete a task through the API, then end two shifts in a row.
 2. Expect the task to still be `completed`, with the same `completed_at`, and in neither handoff.
 
-*Partly covered by `test_unfinished_tasks_carry_over`. Gap: it checks the task is left out of the next handoff, but not that `completed_at` stays the same.*
+*Covered by `test_3_3_completed_task_stays_closed_across_shifts`.*
 
 **3.4 Completed tasks in the browser** (manual, Arjun) 🧑
 1. Check that completed tasks don't show on the next shift's handoff screen.
 2. Check that they can still be found in the task history.
+
+*Passed Dec 10 2026: after Room 312 was completed, the End shift preview listed 3 tasks without it.*
 
 ## 4. Does an unfinished task move to the next shift?
 
@@ -143,11 +154,11 @@ docker compose up -d --build
 
 *Covered by `test_unfinished_tasks_carry_over` (the "Elevator noise" task).*
 
-**4.3 Ending a shift with the seed data creates the right handoff** (integration, Sadbhab) ⬜
+**4.3 Ending a shift with the seed data creates the right handoff** (integration, Sadbhab) ✅
 1. Start from the seed data and send `POST /shifts/3/end` to end the current Evening shift.
 2. Expect one new handoff with `from_shift.id = 3`, containing exactly tasks 1, 4 and 6: Room 312, the elevator and the VIP amenity.
 
-*Not automated yet: the pytest suite builds its own data instead of using the seed. The dry run confirmed this works.*
+*Covered by `test_4_3_ending_the_seeded_evening_shift`. It loads the real `02_seed.sql`, so it only runs on Postgres (with `TEST_DATABASE_URL`, as CI does). On SQLite it is skipped.*
 
 **4.4 Only one shift can be active at a time** (integration, Sadbhab) ✅
 1. Start a shift with `POST /shifts`, then try to start a second one.
@@ -157,7 +168,7 @@ docker compose up -d --build
 
 **4.5 The next shift sees the tasks** (manual, Arjun) 🧑
 
-Covered in steps 7 to 9 of the walkthrough.
+Covered in steps 7 to 9 of the walkthrough. *Passed Dec 10 2026.*
 
 ## 5. Can the next shift acknowledge the handoff?
 
@@ -167,17 +178,17 @@ Covered in steps 7 to 9 of the walkthrough.
 
 *Covered by `test_unfinished_tasks_carry_over`.*
 
-**5.2 Acknowledging twice is rejected** (pytest unit, Garvin) 🟡
+**5.2 Acknowledging twice is rejected** (pytest unit, Garvin) ✅
 1. Acknowledge the same handoff again, as anyone.
 2. Expect `409`, with the original `acknowledged_by` and `acknowledged_at` unchanged.
 3. Acknowledge `/handoffs/999` (a handoff that doesn't exist). Expect `404`.
 
-*Step 2's `409` is covered by `test_unfinished_tasks_carry_over`. Gap: no test checks that the original values are unchanged, or tries a missing handoff. The dry run confirmed both behave correctly.*
+*Covered by `test_5_2_second_acknowledge_changes_nothing_and_missing_is_404`.*
 
-**5.3 Only logged-in users can acknowledge** (integration, Sadbhab) 🟡
+**5.3 Only logged-in users can acknowledge** (integration, Sadbhab) ✅
 1. Send the acknowledge request without logging in. Expect `401`, with nothing saved.
 
-*`test_requires_auth` checks that login is required, but only on `GET /tasks`. Gap: not tested on the acknowledge endpoint. The dry run confirmed it returns `401`.*
+*Covered by `test_5_3_acknowledge_requires_login`.*
 
 **5.4 A handoff can't be acknowledged before the next shift starts** (integration, Sadbhab) ✅
 1. End a shift. Then, before anyone starts the next shift, send `POST /handoffs/{id}/acknowledge`.
@@ -187,7 +198,7 @@ Covered in steps 7 to 9 of the walkthrough.
 
 **5.5 Acknowledging in the browser** (manual, Arjun) 🧑
 
-Covered in steps 10 and 11 of the walkthrough.
+Covered in steps 10 and 11 of the walkthrough. *Passed Dec 10 2026.*
 
 ## 6. Are tasks ever duplicated or lost in a handoff?
 
@@ -207,11 +218,11 @@ Covered in steps 10 and 11 of the walkthrough.
 
 `constraints_test.sql` checks 16 and 17 confirm that a shift can't be handed off twice and a task can't appear twice in one handoff.
 
-**6.4 A long-running task is listed once per handoff** (integration, Sadbhab) 🟡
+**6.4 A long-running task is listed once per handoff** (integration, Sadbhab) ✅
 1. Leave one task unfinished across three shift changes.
 2. Expect it in all three handoffs, exactly once in each. `GET /tasks/{id}` should list all three in `handoff_ids`.
 
-*`test_unfinished_tasks_carry_over` checks this across two handoffs. Gap: not three.*
+*Covered by `test_6_4_long_running_task_is_listed_once_in_each_of_three_handoffs`.*
 
 **6.5 An early handoff preview is refreshed when the shift ends** (integration, Sadbhab) ✅
 1. Send `POST /shifts/{id}/handoff` to build a preview of the handoff.
@@ -222,7 +233,7 @@ Covered in steps 10 and 11 of the walkthrough.
 
 **6.6 The handoff screen matches the dashboard** (manual, Arjun) 🧑
 
-Covered in steps 6, 9 and 13 of the walkthrough.
+Covered in steps 6, 9 and 13 of the walkthrough. *Passed Dec 10 2026: the End shift preview and the handoff screen listed the same 4 unfinished tasks as the board.*
 
 ## 7. Do supervisors and employees have the right controls?
 
@@ -284,6 +295,8 @@ The proposal's user stories give supervisors the job of assigning tasks. These t
 1. Log in as James (an employee). Check that there are no buttons to start or end a shift, assign a person, reopen a completed task or change priority.
 2. Log in as Maria (the supervisor). Check that all of those buttons are there.
 
+*Passed Dec 10 2026 (James, then Daniel and Sofia as supervisors).*
+
 ## Manual shift-change walkthrough: Room 312
 
 This walks through the proposal's Room 312 story with the real app. Run it at least once before the demo, and again after any change to handoff code.
@@ -302,7 +315,7 @@ This walks through the proposal's Room 312 story with the real app. Run it at le
    docker compose up -d --build
    ```
 
-3. Until the frontend exists, run each step at **http://localhost:8000/docs**. Click **Authorize** and log in with the user's email (for example `james.carter@example.com`) and `password123`. Every demo user has that password. Then use the endpoint shown in the API column.
+3. Open **http://localhost:3000** and click a demo account to sign in. Every demo user's password is `password123`. The API column shows the request behind each step, which you can also try at **http://localhost:8000/docs**.
 
 **Starting state (from the seed):** The current shift is Evening (shift 3), run by Daniel Brooks. Room 312 (task 1) is `in_progress`, assigned to Marcus Reed, with high priority. It was carried over from the previous evening.
 
@@ -371,10 +384,10 @@ These dates come from the milestones in our proposal:
 
 | Dates | Testing work |
 |---|---|
-| Oct 26 – Nov 8 (Shift Handoff System) | Fill the 🟡 and ⬜ gaps in the pytest suite. |
-| Nov 9 – 15 (Integration) | Write the manual tests once the frontend exists. Do the first walkthrough in the browser. |
-| Nov 16 – 22 (Testing & Bug Fixing) | Run everything. Fix every FAIL. |
-| Nov 23 – 30 (Deployment) | Do a final walkthrough on the deployed app before the demo. |
+| Oct 26 – Nov 8 (Shift Handoff System) | ✅ Fill the 🟡 and ⬜ gaps in the pytest suite. |
+| Nov 9 – 15 (Integration) | ✅ Write the manual tests once the frontend exists. Do the first walkthrough in the browser. |
+| Nov 16 – 22 (Testing & Bug Fixing) | ✅ Run everything. Fix every FAIL. CI now runs the automated tests on every pull request. |
+| Nov 23 – 30 (Deployment) | ✅ The whole app runs with one `docker compose up`. Do a final walkthrough right before the demo. |
 
 ## Decisions
 

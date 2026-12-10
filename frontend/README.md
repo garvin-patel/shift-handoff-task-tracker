@@ -26,6 +26,8 @@ Open http://localhost:5173. On the dev server, the sign-in page lists the demo a
 | Evening (3 PM – 11 PM) | **Daniel Brooks** (supervisor), James Carter, Priya Shah, Marcus Reed |
 | Night (11 PM – 7 AM) | **Sofia Rossi** (supervisor), Leo Park |
 
+**In Docker:** `docker compose up -d --build` from the project root also builds this app and serves it at http://localhost:3000 with nginx ([`Dockerfile`](Dockerfile), [`nginx.conf`](nginx.conf)). There the app calls the API on the same address, and nginx forwards those requests to the API container. Set `DEMO_ACCOUNTS=false` in `.env` to hide the demo accounts.
+
 The API address defaults to `http://localhost:8000`. To use a different one, create `frontend/.env` with:
 
 ```
