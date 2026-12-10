@@ -18,7 +18,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. On the dev server, the sign-in page lists two demo accounts (Daniel, a supervisor, and James, an employee). Click one to sign in. Every demo password is `password123`.
+Open http://localhost:5173. On the dev server, the sign-in page shows one demo login: Daniel, a supervisor, with his email and password written out and a **Sign in as Daniel** button. Click one to sign in. Every demo password is `password123`.
 
 | Shift | Staff |
 |---|---|
@@ -38,7 +38,7 @@ VITE_API_URL=http://your-api-host:8000
 
 | Screen | Route | What it does |
 |---|---|---|
-| Sign in | `/login` | Email and password login, with links to **Forgot password?** and **Create an account**. On the dev server, also two one-click demo accounts. |
+| Sign in | `/login` | Email and password login, with links to **Forgot password?** and **Create an account**. When demo accounts are on, also the demo login (Daniel's email and password, and a one-click button). |
 | Sign up | `/signup` | A new customer: business name, your name, work email and password. Creates the organization with you as its first supervisor, then opens the Team page to add staff. |
 | Forgot password | `/forgot-password` | Asks for the email and sends a reset link. Says the same thing whether or not the account exists. |
 | Reset password | `/reset-password?token=…` | Opened from the email link. Choose a new password, and you're signed in. |

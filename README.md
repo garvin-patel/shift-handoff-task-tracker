@@ -93,7 +93,7 @@ Edit `.env` and set your own password, then start everything:
 docker compose up -d --build
 ```
 
-This starts four containers:
+This starts five containers:
 
 | Container | Address | What it is |
 |---|---|---|
@@ -101,8 +101,9 @@ This starts four containers:
 | `api` | http://localhost:8000 (`/docs` for the interactive API page) | FastAPI |
 | `db` | localhost:5432 | PostgreSQL 17, loaded with hotel demo data, including the Room 312 task |
 | `mailpit` | http://localhost:8025 | A test inbox. It catches every email the app sends (password reset links and notifications), so nothing reaches real inboxes. |
+| `adminer` | http://localhost:8080 | A web page for browsing the database. Only reachable from your own computer. See [showing the database](database/README.md#showing-the-database). |
 
-Open **http://localhost:3000** and pick one of the two demo accounts: **Daniel** (supervisor) or **James** (employee). The demo hotel has 9 staff across the Morning, Evening and Night shifts, and the others can sign in by typing their email (for example `sofia.rossi@example.com`, the Night supervisor). Every demo password is `password123`. Or click **Create an account for your team** to sign up your own organization, which starts empty. For how to connect, reset and test the database, see the [database guide](database/README.md).
+Open **http://localhost:3000** and click **Sign in as Daniel** (the Evening supervisor), or type his email `daniel.brooks@example.com` and the password. The demo hotel has 9 staff across the Morning, Evening and Night shifts, and any of them can sign in by typing their email (for example `james.carter@example.com`, an employee, or `sofia.rossi@example.com`, the Night supervisor). Every demo password is `password123`. Or click **Create an account for your team** to sign up your own organization, which starts empty. For how to connect, reset and test the database, see the [database guide](database/README.md).
 
 To reset to fresh demo data (do this right before a demo, so the times look current):
 

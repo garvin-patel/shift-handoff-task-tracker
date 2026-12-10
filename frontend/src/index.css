@@ -437,6 +437,13 @@ select { cursor: pointer; }
 .login-card > p { margin: 0.25rem 0 1.4rem; }
 .login-help { margin-top: 1.1rem; font-size: 0.82rem; color: var(--muted); text-align: center; }
 .demo-panel { width: 100%; max-width: 440px; }
+.demo-login { padding: 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); }
+.demo-creds { display: grid; gap: 0.4rem; margin: 0 0 1rem; }
+.demo-creds div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.65rem; border-radius: var(--radius-sm); background: var(--surface-2); }
+.demo-creds dt { color: var(--muted); font-size: 0.85rem; }
+.demo-creds dd { margin: 0; font-size: 0.9rem; word-break: break-all; }
+.demo-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.demo-actions .btn { flex: 1; justify-content: center; }
 .demo-panel header { display: flex; flex-direction: column; margin-bottom: 0.75rem; }
 .demo-panel header .subtle { font-size: 0.83rem; }
 .demo-shifts { display: grid; gap: 0.85rem; }

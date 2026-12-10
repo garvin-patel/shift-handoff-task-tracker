@@ -2,17 +2,11 @@ import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { Avatar, Icon, Logo } from "../components/ui";
-import { SHIFT_HOURS } from "../format";
-import type { ShiftName } from "../types";
 
-// Two seed users from database/02_seed.sql: one supervisor and one employee, to show both views.
-// The rest of the demo staff still exist and can sign in with the same password.
+// One shared demo login (a supervisor, so every feature is visible). It's a seed user from
+// database/02_seed.sql and is shown only when DEMO_ACCOUNTS is on. Never use this for real customers.
+const DEMO_EMAIL = "daniel.brooks@example.com";
 const DEMO_PASSWORD = "password123";
-const DEMO_TEAM: { shift: ShiftName; people: [name: string, email: string, role: string][] }[] = [
-  { shift: "Evening", people: [
-    ["Daniel Brooks", "daniel.brooks", "Supervisor"], ["James Carter", "james.carter", "Front Desk"],
-  ] },
-];
 
 export default function Login() {
   const { user, login } = useAuth();
@@ -69,25 +63,22 @@ export default function Login() {
       </div>
 
       {(import.meta.env.DEV || import.meta.env.VITE_DEMO_ACCOUNTS === "true") && (
-        <section className="demo-panel" aria-label="Demo accounts">
+        <section className="demo-panel demo-login" aria-label="Demo login">
           <header>
-            <strong>Demo accounts</strong>
-            <span className="subtle">Click to sign in · password <code>{DEMO_PASSWORD}</code></span>
+            <strong>Try the demo</strong>
+            <span className="subtle">Sign in as Daniel, the Evening supervisor at Grand Harbor Hotel, to see every feature.</span>
           </header>
-          <div className="demo-shifts">
-            {DEMO_TEAM.map((group) => (
-              <div key={group.shift} className="demo-shift">
-                <h3>{group.shift} <span>{SHIFT_HOURS[group.shift]}</span></h3>
-                {group.people.map(([name, handle, role]) => (
-                  <button key={handle} type="button" className="demo-account" disabled={busy}
-                    onClick={() => signIn(`${handle}@example.com`, DEMO_PASSWORD)}>
-                    <Avatar name={name} size="sm" />
-                    <span className="demo-name">{name}</span>
-                    <span className={`demo-role ${role === "Supervisor" ? "is-supervisor" : ""}`}>{role}</span>
-                  </button>
-                ))}
-              </div>
-            ))}
+          <dl className="demo-creds">
+            <div><dt>Email</dt><dd><code>{DEMO_EMAIL}</code></dd></div>
+            <div><dt>Password</dt><dd><code>{DEMO_PASSWORD}</code></dd></div>
+          </dl>
+          <div className="demo-actions">
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => signIn(DEMO_EMAIL, DEMO_PASSWORD)}>
+              <Avatar name="Daniel Brooks" size="sm" /> Sign in as Daniel
+            </button>
+            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { setEmail(DEMO_EMAIL); setPassword(DEMO_PASSWORD); }}>
+              Fill in the form
+            </button>
           </div>
         </section>
       )}
