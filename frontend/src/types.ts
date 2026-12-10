@@ -52,6 +52,10 @@ export interface Task {
   created_at: string;
   updated_at: string;
   completed_at: string | null;
+  // Optional deadline. Overdue = past this time and not completed.
+  due_at: string | null;
+  // Set when a routine created the task automatically.
+  routine_id: number | null;
   assignee: UserBrief | null;
   creator: UserBrief;
 }
@@ -96,7 +100,25 @@ export interface NewTask {
   priority: Priority;
   assigned_department: string | null;
   assigned_user_id?: number;
+  due_at?: string | null;
 }
+
+// A repeating task, created automatically each time a shift with this name starts.
+export interface Routine {
+  id: number;
+  title: string;
+  description: string | null;
+  priority: Priority;
+  assigned_user_id: number | null;
+  assigned_department: string | null;
+  shift_name: string;
+  due_after_minutes: number | null;
+  active: boolean;
+  created_at: string;
+  assignee: UserBrief | null;
+}
+
+export type NewRoutine = Pick<Routine, "title" | "description" | "priority" | "assigned_user_id" | "assigned_department" | "shift_name" | "due_after_minutes">;
 
 export interface TaskBrief {
   id: number;
@@ -108,6 +130,7 @@ export interface TaskBrief {
 
 export interface Insights {
   open: number;
+  overdue: number;
   in_progress: number;
   completed: number;
   unfinished_high: number;

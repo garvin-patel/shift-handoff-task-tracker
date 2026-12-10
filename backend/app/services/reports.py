@@ -4,18 +4,16 @@ Everything is computed from the existing tables, so there is nothing extra to ke
 """
 
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import Handoff, Task, handoff_tasks
-from app.services.common import utcnow
+from app.services.common import as_utc, utcnow
 
 
-def _utc(dt: datetime) -> datetime:
-    # SQLite (used by the fast tests) returns times without a time zone; they are stored in UTC.
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+_utc = as_utc
 
 
 def _brief(t: Task) -> dict:
@@ -64,6 +62,7 @@ def insights(db: Session, org_id: int) -> dict:
 
     return {
         "open": status["open"],
+        "overdue": sum(t.due_at is not None and _utc(t.due_at) < now for t in unfinished),
         "in_progress": status["in_progress"],
         "completed": status["completed"],
         "unfinished_high": sum(t.priority == "high" for t in unfinished),

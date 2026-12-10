@@ -47,32 +47,56 @@ INSERT INTO shifts (org_id, id, name, started_at, ended_at, started_by) VALUES
   (1, 2, 'Morning', pg_temp.at( 0, '07:00'), pg_temp.at( 0, '15:00'), 1),
   (1, 3, 'Evening', pg_temp.at( 0, '15:00'), NULL,                    5);
 
+-- Routines: one repeating job per shift. Starting a shift with that name creates the task.
+-- The Morning one made task 8 this morning, and the Evening one made task 7 this afternoon.
+INSERT INTO routines (org_id, id, title, description, priority, assigned_user_id, assigned_department,
+                      shift_name, due_after_minutes, created_by, created_at) VALUES
+  (1, 1, 'Walk all floors: hallway lights and fire exits',
+      'Replace burnt-out bulbs and make sure no fire exit is blocked.',
+      'medium', 7, 'Maintenance', 'Morning', 120, 1, pg_temp.at(-1, '12:00')),
+  (1, 2, 'Count the front desk cash drawer',
+      'Count the drawer and record the total in the safe log before the night shift.',
+      'medium', 2, 'Front Desk', 'Evening', 420, 5, pg_temp.at(-1, '12:00')),
+  (1, 3, 'Check pool chemicals and log the readings',
+      'Chlorine and pH. Close the pool if either reading is out of range.',
+      'high', 9, 'Maintenance', 'Night', 180, 8, pg_temp.at(-1, '12:00'));
+
+-- Room 312 had to be fixed by 15:30 (now overdue). The VIP amenity is due at 19:00.
 INSERT INTO tasks (org_id, id, title, description, priority, status, assigned_user_id, assigned_department,
-                   created_by, created_in_shift, created_at, updated_at, completed_at) VALUES
+                   created_by, created_in_shift, created_at, updated_at, completed_at, due_at, routine_id) VALUES
   (1, 1, 'Room 312 AC broken',
       'Guest reports AC blowing warm air. Guest moved to Room 318 for the night.',
       'high', 'in_progress', 4, 'Maintenance', 2, 1,
-      pg_temp.at(-1, '18:20'), pg_temp.at(0, '09:30'), NULL),
+      pg_temp.at(-1, '18:20'), pg_temp.at(0, '09:30'), NULL, pg_temp.at(0, '15:30'), NULL),
   (1, 2, 'Restock towels on 4th floor',
       'Linen closet on 4 is empty. Bring up 40 bath towels and 40 hand towels.',
       'medium', 'completed', 3, 'Housekeeping', 5, 1,
-      pg_temp.at(-1, '16:00'), pg_temp.at(-1, '17:15'), pg_temp.at(-1, '17:15')),
+      pg_temp.at(-1, '16:00'), pg_temp.at(-1, '17:15'), pg_temp.at(-1, '17:15'), NULL, NULL),
   (1, 3, 'Approve late checkout for Room 205',
       'Guest requested checkout at 2 PM instead of 11 AM. Needs approval and an update in the booking system.',
       'low', 'completed', NULL, 'Front Desk', 2, 1,
-      pg_temp.at(-1, '20:10'), pg_temp.at(0, '08:15'), pg_temp.at(0, '08:15')),
+      pg_temp.at(-1, '20:10'), pg_temp.at(0, '08:15'), pg_temp.at(0, '08:15'), NULL, NULL),
   (1, 4, 'Lobby elevator making grinding noise',
       'Grinding sound between floors 1 and 2. Still running. Call the elevator service company if it gets worse.',
       'high', 'open', 4, 'Maintenance', 2, 1,
-      pg_temp.at(-1, '22:15'), pg_temp.at(0, '07:30'), NULL),
+      pg_temp.at(-1, '22:15'), pg_temp.at(0, '07:30'), NULL, NULL, NULL),
   (1, 5, 'Pool area light flickering',
       'Light above the hot tub flickers on and off.',
       'low', 'completed', 7, 'Maintenance', 6, 2,
-      pg_temp.at(0, '10:00'), pg_temp.at(0, '11:45'), pg_temp.at(0, '11:45')),
+      pg_temp.at(0, '10:00'), pg_temp.at(0, '11:45'), pg_temp.at(0, '11:45'), NULL, NULL),
   (1, 6, 'Prepare welcome amenity for VIP in Room 1010',
       'Fruit plate and handwritten card. Guest arrives around 7 PM.',
       'medium', 'open', 3, 'Housekeeping', 5, 3,
-      pg_temp.at(0, '15:20'), pg_temp.at(0, '15:20'), NULL);
+      pg_temp.at(0, '15:20'), pg_temp.at(0, '15:20'), NULL, pg_temp.at(0, '19:00'), NULL),
+  -- Created by routines when shifts 3 and 2 started.
+  (1, 7, 'Count the front desk cash drawer',
+      'Count the drawer and record the total in the safe log before the night shift.',
+      'medium', 'open', 2, 'Front Desk', 5, 3,
+      pg_temp.at(0, '15:00'), pg_temp.at(0, '15:00'), NULL, pg_temp.at(0, '22:00'), 2),
+  (1, 8, 'Walk all floors: hallway lights and fire exits',
+      'Replace burnt-out bulbs and make sure no fire exit is blocked.',
+      'medium', 'completed', 7, 'Maintenance', 1, 2,
+      pg_temp.at(0, '07:00'), pg_temp.at(0, '08:40'), pg_temp.at(0, '08:40'), pg_temp.at(0, '09:00'), 1);
 
 -- assigned: old/new_value are user ids. status_changed / priority_changed: old/new values.
 -- comment: new_value is the note text.
@@ -103,7 +127,13 @@ INSERT INTO task_events (task_id, user_id, action, old_value, new_value, created
   (5, 7, 'status_changed', 'in_progress', 'completed',   pg_temp.at(0, '11:45')),
   -- Task 6: VIP amenity
   (6, 5, 'created',        NULL,          'open',        pg_temp.at(0, '15:20')),
-  (6, 5, 'assigned',       NULL,          '3',           pg_temp.at(0, '15:20'));
+  (6, 5, 'assigned',       NULL,          '3',           pg_temp.at(0, '15:20')),
+  -- Tasks 7 and 8: created by routines. The event is credited to whoever started the shift.
+  (7, 5, 'created',        NULL,          'open',        pg_temp.at(0, '15:00')),
+  (7, 5, 'assigned',       NULL,          '2',           pg_temp.at(0, '15:00')),
+  (8, 1, 'created',        NULL,          'open',        pg_temp.at(0, '07:00')),
+  (8, 1, 'assigned',       NULL,          '7',           pg_temp.at(0, '07:00')),
+  (8, 7, 'status_changed', 'open',        'completed',   pg_temp.at(0, '08:40'));
 
 -- Evening (shift 1) hands off to Morning (shift 2): the tasks not yet completed at 23:00.
 -- Maria, the morning supervisor, acknowledged it when her shift started.
@@ -127,6 +157,7 @@ INSERT INTO handoff_tasks (handoff_id, task_id) VALUES
 SELECT setval('organizations_id_seq', (SELECT MAX(id) FROM organizations));
 SELECT setval('users_id_seq',       (SELECT MAX(id) FROM users));
 SELECT setval('shifts_id_seq',      (SELECT MAX(id) FROM shifts));
+SELECT setval('routines_id_seq',    (SELECT MAX(id) FROM routines));
 SELECT setval('tasks_id_seq',       (SELECT MAX(id) FROM tasks));
 SELECT setval('task_events_id_seq', (SELECT MAX(id) FROM task_events));
 SELECT setval('handoffs_id_seq',    (SELECT MAX(id) FROM handoffs));

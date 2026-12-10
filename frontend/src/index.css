@@ -160,6 +160,11 @@ select { cursor: pointer; }
 .pill-live { background: var(--green-soft); color: var(--green); }
 .tag { background: var(--gray-soft); color: var(--ink-2); border-radius: 6px; }
 .tag-handover { background: var(--accent-soft); color: var(--accent); }
+.tag-due { display: inline-flex; align-items: center; gap: 0.25rem; }
+.tag-due.due-overdue { background: var(--red-soft); color: var(--red); font-weight: 600; }
+.tag-due.due-soon { background: var(--amber-soft); color: var(--amber); }
+.tag-due.due-later, .tag-due.due-done { background: var(--gray-soft); color: var(--ink-2); }
+.tag-routine { display: inline-flex; align-items: center; gap: 0.25rem; background: var(--gray-soft); color: var(--ink-2); }
 .tag-supervisor { background: var(--accent-soft); color: var(--accent); }
 
 .prio { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; font-weight: 550; color: var(--ink-2); }
@@ -613,3 +618,26 @@ textarea { font: inherit; }
 .field-help-block { display: block; margin: -0.6rem 0 1rem; }
 .form-error a { font-weight: 600; margin-left: 0.25rem; }
 .org-name { margin: -0.4rem 0 0.9rem; padding: 0 0.7rem; font-size: 0.8rem; color: var(--muted); font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Due times, export, routines ---------- */
+.header-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.text-overdue { color: var(--red); font-weight: 600; }
+.due-input { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.due-input input { flex: 1 1 14rem; }
+.due-edit { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.due-edit input { min-width: 0; flex: 1 1 11rem; }
+.routine-list { list-style: none; margin: 0; padding: 0; }
+.routine-row { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.85rem 1rem; border-top: 1px solid var(--line); }
+.routine-row:first-child { border-top: 0; }
+.routine-row.is-paused { opacity: 0.6; }
+.routine-icon { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
+.routine-main { flex: 1; min-width: 0; }
+.routine-main strong { display: block; }
+.routine-meta { display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; margin-top: 0.3rem; font-size: 0.85rem; color: var(--ink-3, var(--ink-2)); }
+.routine-actions { display: flex; gap: 0.25rem; flex: none; }
+.routines-intro { margin-bottom: 1rem; }
+@media (max-width: 640px) {
+  .header-actions { width: 100%; }
+  .header-actions .btn { flex: 1; }
+  .routine-row { flex-wrap: wrap; }
+}

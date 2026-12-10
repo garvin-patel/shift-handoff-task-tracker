@@ -160,5 +160,15 @@ def test_4_3_ending_the_seeded_evening_shift(client, session_factory):
 
     handoff = _end(client, daniel, 3)
     assert handoff["from_shift"]["id"] == 3
-    assert sorted(t["id"] for t in handoff["tasks"]) == [1, 4, 6]
+    # 7 is the cash drawer count, created by the Evening routine when shift 3 started.
+    assert sorted(t["id"] for t in handoff["tasks"]) == [1, 4, 6, 7]
     assert [h["id"] for h in client.get("/handoffs", headers=daniel).json()].count(handoff["id"]) == 1
+
+    # Sofia starts the Night shift: the seeded Night routine creates the pool check, assigned to Leo (9).
+    r = client.post("/auth/login", json={"email": "sofia.rossi@example.com", "password": "password123"})
+    sofia = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    night = client.post("/shifts", json={"name": "Night"}, headers=sofia).json()
+    created = client.get(f"/tasks?created_in_shift={night['id']}", headers=sofia).json()
+    assert [(t["title"], t["routine_id"], t["assigned_user_id"]) for t in created] == [
+        ("Check pool chemicals and log the readings", 3, 9)
+    ]

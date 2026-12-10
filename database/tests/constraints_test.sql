@@ -25,6 +25,7 @@ BEGIN
   EXECUTE format('ALTER TABLE shifts   ALTER COLUMN org_id SET DEFAULT %s', org);
   EXECUTE format('ALTER TABLE tasks    ALTER COLUMN org_id SET DEFAULT %s', org);
   EXECUTE format('ALTER TABLE handoffs ALTER COLUMN org_id SET DEFAULT %s', org);
+  EXECUTE format('ALTER TABLE routines ALTER COLUMN org_id SET DEFAULT %s', org);
 END
 $$;
 
@@ -216,7 +217,33 @@ INSERT INTO checks (check_name, expect, stmt) VALUES
   ('same reset token twice rejected', 'unique_violation',
      $$INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ((SELECT user_id FROM fx), 'h3', now() + interval '1 hour'), ((SELECT user_id FROM fx), 'h3', now() + interval '1 hour')$$),
   ('reset token for an unknown user rejected', 'foreign_key_violation',
-     $$INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (-1, 'h4', now() + interval '1 hour')$$);
+     $$INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (-1, 'h4', now() + interval '1 hour')$$),
+
+  -- routines and due times
+  ('valid: routine', 'accepted',
+     $$INSERT INTO routines (title, shift_name, due_after_minutes, created_by) VALUES ('Check pool', 'Night', 180, (SELECT user_id FROM fx))$$),
+  ('routine with a blank title rejected', 'check_violation',
+     $$INSERT INTO routines (title, shift_name, created_by) VALUES ('  ', 'Night', (SELECT user_id FROM fx))$$),
+  ('routine with a blank shift name rejected', 'check_violation',
+     $$INSERT INTO routines (title, shift_name, created_by) VALUES ('r', '', (SELECT user_id FROM fx))$$),
+  ('routine due 0 minutes after the shift starts rejected', 'check_violation',
+     $$INSERT INTO routines (title, shift_name, due_after_minutes, created_by) VALUES ('r', 'Night', 0, (SELECT user_id FROM fx))$$),
+  ('routine due more than 24 hours after the shift starts rejected', 'check_violation',
+     $$INSERT INTO routines (title, shift_name, due_after_minutes, created_by) VALUES ('r', 'Night', 1441, (SELECT user_id FROM fx))$$),
+  ('routine priority "urgent" rejected', 'check_violation',
+     $$INSERT INTO routines (title, shift_name, priority, created_by) VALUES ('r', 'Night', 'urgent', (SELECT user_id FROM fx))$$),
+  ('routine without an organization rejected', 'not_null_violation',
+     $$INSERT INTO routines (org_id, title, shift_name, created_by) VALUES (NULL, 'r', 'Night', (SELECT user_id FROM fx))$$),
+  ('valid: task with a due time', 'accepted',
+     $$INSERT INTO tasks (title, created_by, due_at) VALUES ('t', (SELECT user_id FROM fx), now() + interval '2 hours')$$),
+  ('task due before it was created rejected', 'check_violation',
+     $$INSERT INTO tasks (title, created_by, due_at) VALUES ('t', (SELECT user_id FROM fx), now() - interval '1 day')$$),
+  ('task from a routine that does not exist rejected', 'foreign_key_violation',
+     $$INSERT INTO tasks (title, created_by, routine_id) VALUES ('t', (SELECT user_id FROM fx), -1)$$),
+  ('same routine twice in one shift rejected', 'unique_violation',
+     $$WITH r AS (INSERT INTO routines (title, shift_name, created_by) VALUES ('r', 'Night', (SELECT user_id FROM fx)) RETURNING id)
+       INSERT INTO tasks (title, created_by, created_in_shift, routine_id)
+       SELECT 't', (SELECT user_id FROM fx), (SELECT shift_a FROM fx), r.id FROM r CROSS JOIN generate_series(1, 2)$$);
 
 -- Run each check and record PASS or FAIL. Every statement is undone right after
 -- it runs (by raising 'undo'), so one check can never affect the next.

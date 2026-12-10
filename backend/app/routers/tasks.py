@@ -1,6 +1,8 @@
+import csv
+import io
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 
 from app.deps import CurrentUser, DbSession, Supervisor
 from app.schemas import (
@@ -31,6 +33,7 @@ def list_tasks(
     created_in_shift: int | None = None,
     unfinished: Annotated[bool | None, Query(description="true = not completed, false = completed")] = None,
     unassigned: bool | None = None,
+    overdue: Annotated[bool | None, Query(description="true = past the due time and not completed")] = None,
     mine: Annotated[bool, Query(description="Only tasks assigned to me")] = False,
     q: Annotated[str | None, Query(description="Search title and description")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -47,11 +50,51 @@ def list_tasks(
         created_in_shift=created_in_shift,
         unfinished=unfinished,
         unassigned=unassigned,
+        overdue=overdue,
         q=q,
         limit=limit,
         offset=offset,
     )
     return [TaskOut.model_validate(t) for t in tasks]
+
+
+CSV_COLUMNS = ["ID", "Title", "Status", "Priority", "Department", "Assigned to", "Created by",
+               "Created at", "Due at", "Completed at", "Shift", "From routine", "Description"]
+
+
+def _csv_time(dt) -> str:
+    return "" if dt is None else svc.as_utc(dt).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _csv_text(value: str | None) -> str:
+    # Spreadsheet apps run cells starting with = + - @ as formulas. A leading ' keeps them as text.
+    value = value or ""
+    return "'" + value if value[:1] in ("=", "+", "-", "@") else value
+
+
+@router.get("/export", response_class=Response, responses={200: {"content": {"text/csv": {}}}})
+def export_tasks(
+    db: DbSession,
+    user: CurrentUser,
+    status_: Annotated[list[TaskStatus] | None, Query(alias="status")] = None,
+):
+    """Download every task in your organization as a CSV file (opens in Excel or Google Sheets)."""
+    tasks = svc.list_tasks(db, user.org_id, status=status_, limit=100_000)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(CSV_COLUMNS)
+    for t in sorted(tasks, key=lambda t: t.id):
+        writer.writerow([
+            t.id, _csv_text(t.title), t.status, t.priority, _csv_text(t.assigned_department),
+            _csv_text(t.assignee.name if t.assignee else ""), _csv_text(t.creator.name),
+            _csv_time(t.created_at), _csv_time(t.due_at), _csv_time(t.completed_at),
+            t.created_in_shift or "", "yes" if t.routine_id else "", _csv_text(t.description),
+        ])
+    return Response(
+        content=out.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="tasks.csv"'},
+    )
 
 
 @router.post("", response_model=TaskOut, status_code=status.HTTP_201_CREATED)
@@ -75,7 +118,7 @@ def get_task(task_id: int, db: DbSession, user: CurrentUser):
 
 @router.patch("/{task_id}", response_model=TaskOut)
 def update_task(task_id: int, data: TaskUpdate, db: DbSession, user: CurrentUser):
-    """Edit title, description and/or priority.
+    """Edit title, description, priority and/or due time (`due_at: null` removes it).
 
     Employees can only edit tasks they created, and can't change priority.
     """

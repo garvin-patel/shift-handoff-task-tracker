@@ -8,6 +8,7 @@ import Insights from "./pages/Insights";
 import ForgotPassword from "./pages/ForgotPassword";
 import Login from "./pages/Login";
 import ResetPassword from "./pages/ResetPassword";
+import Routines from "./pages/Routines";
 import Signup from "./pages/Signup";
 import TaskDetail from "./pages/TaskDetail";
 import Tasks from "./pages/Tasks";
@@ -28,6 +29,7 @@ export default function App() {
               <Route path="/" element={<Tasks />} />
               <Route path="/tasks/:id" element={<TaskDetail />} />
               <Route path="/handoff" element={<Handoff />} />
+              <Route path="/routines" element={<Routines />} />
               <Route path="/insights" element={<Insights />} />
               <Route path="/team" element={<Team />} />
             </Route>

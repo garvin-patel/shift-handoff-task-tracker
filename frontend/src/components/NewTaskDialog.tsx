@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import { useAppData } from "../appData";
 import { useAuth } from "../auth";
-import { PRIORITY_LABEL } from "../format";
+import { PRIORITY_LABEL, fromLocalInput, toLocalInput } from "../format";
 import type { Priority, Task } from "../types";
 import { useToast } from "./Toast";
 import { Icon, Modal } from "./ui";
@@ -28,6 +28,7 @@ function NewTaskForm({ onCancel, onCreated }: { onCancel: () => void; onCreated:
   const [priority, setPriority] = useState<Priority>("medium");
   const [department, setDepartment] = useState("");
   const [assignee, setAssignee] = useState("");
+  const [due, setDue] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -36,6 +37,7 @@ function NewTaskForm({ onCancel, onCreated }: { onCancel: () => void; onCreated:
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) return setError("Give the task a short title.");
+    if (due && new Date(due).getTime() <= Date.now()) return setError("The due time must be in the future.");
     setBusy(true);
     setError("");
     try {
@@ -44,6 +46,7 @@ function NewTaskForm({ onCancel, onCreated }: { onCancel: () => void; onCreated:
         description: description.trim() || null,
         priority,
         assigned_department: department || null,
+        due_at: fromLocalInput(due),
         ...(assignee ? { assigned_user_id: Number(assignee) } : {}),
       });
       toast(`"${task.title}" added to Open.`);
@@ -79,6 +82,19 @@ function NewTaskForm({ onCancel, onCreated }: { onCancel: () => void; onCreated:
           ))}
         </div>
       </fieldset>
+
+      <label className="field">
+        <span>Due by <em>optional</em></span>
+        <div className="due-input">
+          <input type="datetime-local" value={due} min={toLocalInput(new Date().toISOString())} onChange={(e) => setDue(e.target.value)} />
+          {[1, 3].map((h) => (
+            <button key={h} type="button" className="chip" onClick={() => setDue(toLocalInput(new Date(Date.now() + h * 3_600_000).toISOString()))}>
+              In {h} h
+            </button>
+          ))}
+          {due && <button type="button" className="link-btn" onClick={() => setDue("")}>Clear</button>}
+        </div>
+      </label>
 
       <div className="field-row">
         <label className="field">

@@ -5,7 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import settings
 from app.deps import DbSession
-from app.routers import auth, handoffs, reports, shifts, tasks, users
+from app.routers import auth, handoffs, reports, routines, shifts, tasks, users
 
 app = FastAPI(
     title="Shift Handoff Task Tracker API",
@@ -21,7 +21,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for router in (auth.router, users.router, tasks.router, shifts.router, handoffs.router, reports.router):
+for router in (auth.router, users.router, tasks.router, routines.router, shifts.router, handoffs.router, reports.router):
     app.include_router(router)
 
 

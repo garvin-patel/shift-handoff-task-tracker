@@ -33,6 +33,36 @@ export const fullDate = (iso: string) =>
 
 export const clockTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
+// How a deadline reads on a card: "Overdue 30 min", "Due in 2 h", "Due Fri 7:00 PM".
+export function dueInfo(dueIso: string, status: string): { text: string; tone: "overdue" | "soon" | "later" | "done" } {
+  const minutes = Math.round((new Date(dueIso).getTime() - Date.now()) / 60_000);
+  const span = (m: number) => (m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`);
+  if (status === "completed") return { text: `Was due ${clockTime(dueIso)}`, tone: "done" };
+  if (minutes < 0) return { text: `Overdue ${span(-minutes)}`, tone: "overdue" };
+  if (minutes <= 120) return { text: `Due in ${span(Math.max(minutes, 1))}`, tone: "soon" };
+  if (minutes < 24 * 60) return { text: `Due ${clockTime(dueIso)}`, tone: "later" };
+  return { text: `Due ${new Date(dueIso).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}`, tone: "later" };
+}
+
+export const isOverdue = (t: { due_at: string | null; status: string }) =>
+  !!t.due_at && t.status !== "completed" && new Date(t.due_at).getTime() < Date.now();
+
+// <input type="datetime-local"> works in local time without a zone ("2026-12-10T19:00").
+export function toLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+export const fromLocalInput = (value: string): string | null => (value ? new Date(value).toISOString() : null);
+
+// "3 h after the shift starts", "90 min after…"
+export function afterStart(minutes: number | null): string {
+  if (!minutes) return "No due time";
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return `Due ${h ? `${h} h` : ""}${h && m ? " " : ""}${m ? `${m} min` : ""} after the shift starts`;
+}
+
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();

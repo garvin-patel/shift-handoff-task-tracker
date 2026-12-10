@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import { PRIORITY_LABEL, STATUS_LABEL, initials } from "../format";
+import { PRIORITY_LABEL, STATUS_LABEL, dueInfo, fullDate, initials } from "../format";
 import type { Priority, Status } from "../types";
 
 const ICONS = {
@@ -29,6 +29,10 @@ const ICONS = {
   key: "M15 7a3 3 0 1 1-2.8 4H4v3h2v2h3v-2h2.2A3 3 0 0 1 15 7Z",
   x: "M6 6l12 12M18 6 6 18",
   copy: "M9 9h10v11H9zM5 15V4h10",
+  repeat: "M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4",
+  download: "M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14",
+  pause: "M8 5v14M16 5v14",
+  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
   refresh: "M20 11a8 8 0 0 0-14.9-3.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.9 3.9L20 16M20 20v-4h-4",
 };
 
@@ -68,6 +72,17 @@ export const PriorityTag = ({ priority }: { priority: Priority }) => (
     {PRIORITY_LABEL[priority]}
   </span>
 );
+
+// A task's deadline as a colored tag: red when overdue, amber when due within 2 hours.
+export function DueTag({ due, status }: { due: string | null; status: Status }) {
+  if (!due) return null;
+  const info = dueInfo(due, status);
+  return (
+    <span className={`tag tag-due due-${info.tone}`} title={fullDate(due)}>
+      <Icon name={info.tone === "overdue" ? "alert" : "clock"} size={12} /> {info.text}
+    </span>
+  );
+}
 
 export const Avatar = ({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) => (
   <span className={`avatar avatar-${size}`} title={name} aria-hidden="true" style={{ "--hue": hue(name) } as CSSProperties}>

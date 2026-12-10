@@ -36,6 +36,24 @@ CREATE TABLE shifts (
 -- Each organization can have only one active (not ended) shift at a time.
 CREATE UNIQUE INDEX shifts_one_active ON shifts (org_id) WHERE ended_at IS NULL;
 
+-- A repeating task: "every Night shift, check the pool chemicals". When a shift whose name
+-- matches shift_name starts, the app creates one task from it, due due_after_minutes later.
+CREATE TABLE routines (
+  id                  SERIAL PRIMARY KEY,
+  org_id              INTEGER NOT NULL REFERENCES organizations(id),
+  title               TEXT NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 200),
+  description         TEXT,
+  priority            TEXT NOT NULL DEFAULT 'medium'
+                      CHECK (priority IN ('low', 'medium', 'high')),
+  assigned_user_id    INTEGER REFERENCES users(id),
+  assigned_department TEXT,
+  shift_name          TEXT NOT NULL CHECK (length(btrim(shift_name)) BETWEEN 1 AND 50),
+  due_after_minutes   INTEGER CHECK (due_after_minutes BETWEEN 1 AND 1440),
+  active              BOOLEAN NOT NULL DEFAULT true,
+  created_by          INTEGER NOT NULL REFERENCES users(id),
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE tasks (
   id                  SERIAL PRIMARY KEY,
   org_id              INTEGER NOT NULL REFERENCES organizations(id),
@@ -51,8 +69,17 @@ CREATE TABLE tasks (
   created_in_shift    INTEGER REFERENCES shifts(id),
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-  completed_at        TIMESTAMPTZ
+  completed_at        TIMESTAMPTZ,
+  -- Optional deadline. "Overdue" = not completed and due_at has passed.
+  due_at              TIMESTAMPTZ,
+  -- Set when the task was created automatically from a routine.
+  routine_id          INTEGER REFERENCES routines(id) ON DELETE SET NULL,
+  CONSTRAINT tasks_due_after_created CHECK (due_at IS NULL OR due_at > created_at - interval '1 minute')
 );
+
+-- A routine creates at most one task per shift, even if the start request is sent twice.
+CREATE UNIQUE INDEX tasks_one_per_routine_per_shift ON tasks (routine_id, created_in_shift)
+  WHERE routine_id IS NOT NULL;
 
 CREATE TABLE task_events (
   id          SERIAL PRIMARY KEY,
@@ -99,6 +126,7 @@ CREATE TABLE password_reset_tokens (
 CREATE INDEX users_org_id_idx             ON users (org_id);
 CREATE INDEX shifts_org_id_idx            ON shifts (org_id);
 CREATE INDEX tasks_org_id_idx             ON tasks (org_id);
+CREATE INDEX routines_org_id_idx          ON routines (org_id);
 CREATE INDEX handoffs_org_id_idx          ON handoffs (org_id);
 CREATE INDEX password_reset_user_id_idx   ON password_reset_tokens (user_id);
 CREATE INDEX tasks_status_idx             ON tasks (status);
