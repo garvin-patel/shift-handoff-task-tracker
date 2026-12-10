@@ -64,6 +64,7 @@ erDiagram
         timestamptz created_at
         int acknowledged_by FK
         timestamptz acknowledged_at
+        text note
     }
     handoff_tasks {
         int handoff_id PK, FK
@@ -108,6 +109,7 @@ The database also enforces these rules:
 | A shift can't hand off to itself | `to_shift_id` equal to `from_shift_id` |
 | A shift can be handed off only once | A second `handoffs` row with the same `from_shift_id` |
 | A task can appear only once per handoff | The same task twice in `handoff_tasks` |
+| A handoff note is 1 to 2000 characters, or empty (`NULL`) | A note of `''` or 2001 characters |
 
 `task_events.action` is a convention, not enforced by the database. The backend uses these actions: `created`, `assigned`, `department_changed`, `status_changed`, `priority_changed`, `title_changed`, `description_changed`, `comment`.
 
@@ -117,6 +119,8 @@ The database also enforces these rules:
 2. Every task that isn't completed yet gets a row in `handoff_tasks`.
 3. The tasks themselves are **not copied or closed**. They stay in `tasks` with their current status, and the next shift keeps working on the same rows.
 4. When someone on the next shift reads the handoff, `acknowledged_by` and `acknowledged_at` are filled in.
+
+The supervisor ending the shift can also leave a `note` for the next shift, such as "VIP arrives at 2 AM". It is optional.
 
 `handoff_tasks` is a snapshot of *which* tasks were handed over. It doesn't store their status at that moment. To see a task's status right now, look at `tasks`. To see what happened to it, look at `task_events`.
 
@@ -189,7 +193,7 @@ Every line should say `PASS`. The tests don't change any data.
 | `users` | 9 staff, one supervisor per shift. Morning: Maria Lopez (supervisor), Aisha Khan, Tom Nguyen. Evening: Daniel Brooks (supervisor), James Carter, Priya Shah, Marcus Reed. Night: Sofia Rossi (supervisor), Leo Park. |
 | `shifts` | Evening (yesterday, ended), Morning (today, ended), and Evening (today, started 1 hour ago and still going) |
 | `tasks` | 6 hotel tasks, including "Room 312 AC broken" |
-| `handoffs` | 1 handoff, from the first Evening shift to the Morning shift |
+| `handoffs` | 2 handoffs, each with a note: Evening → Morning (3 tasks) and Morning → the current Evening (Room 312 and the elevator). Both are acknowledged. Room 312 and the elevator appear in both, so the Insights page lists them as stuck across shifts. |
 
 **Logging in:** every demo user's password is `password123`, for example `maria.lopez@example.com` / `password123`. This works right after a reset, with nothing else to run. The password is public in this repo, so use this seed for local demos only, never for a deployed database.
 

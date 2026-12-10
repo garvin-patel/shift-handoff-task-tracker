@@ -8,15 +8,15 @@ Everything is built and every test passes (Dec 10 2026).
 
 | Coverage | Tests | Meaning |
 |---|---|---|
-| ✅ | 30 | An automated test checks this. |
+| ✅ | 31 | An automated test checks this. |
 | 🧑 | 7 | Manual, checked in the browser. All 7 passed on Dec 10 2026. |
 
 There are no partly covered (🟡) or untested (⬜) items left. The 9 earlier gaps are now covered by [`backend/tests/test_plan_gaps.py`](../backend/tests/test_plan_gaps.py), where each test is named after its item (for example `test_4_3_...`).
 
 **Where the automated tests are:**
-- [`backend/tests/`](../backend/tests/) has 47 pytest tests. They send real requests through the API (using FastAPI's `TestClient`) and check what comes back. So one test usually covers both a "unit" item and an "integration" item below.
-- [`database/tests/constraints_test.sql`](../database/tests/constraints_test.sql) has 61 checks that the database enforces its rules.
-- **GitHub Actions** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs all of them on every pull request: pytest on SQLite and on Postgres, the 61 database checks, the frontend type-check, lint and build, and the Docker image builds. A pull request with a red check shouldn't be merged.
+- [`backend/tests/`](../backend/tests/) has 53 pytest tests. They send real requests through the API (using FastAPI's `TestClient`) and check what comes back. So one test usually covers both a "unit" item and an "integration" item below.
+- [`database/tests/constraints_test.sql`](../database/tests/constraints_test.sql) has 64 checks that the database enforces its rules.
+- **GitHub Actions** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs all of them on every pull request: pytest on SQLite and on Postgres, the 64 database checks, the frontend type-check, lint and build, and the Docker image builds. A pull request with a red check shouldn't be merged.
 
 **Walkthrough dry run, Oct 29 2026:** all 14 steps of the [Room 312 walkthrough](#manual-shift-change-walkthrough-room-312) passed. They were run through the API on a temporary copy of the seed data, since there was no frontend yet.
 
@@ -297,6 +297,13 @@ The proposal's user stories give supervisors the job of assigning tasks. These t
 
 *Passed Dec 10 2026 (James, then Daniel and Sofia as supervisors).*
 
+**7.10 Extra features: handoff notes, Insights, live updates and the printable report** (integration + manual, Garvin) ✅
+1. End a shift with a note. Expect it on the handoff (spaces trimmed). No note, or only spaces, saves no note. A note over 2000 characters gets `422`, and the shift keeps running.
+2. `GET /reports/insights` returns the counts, the tasks handed over 2 or more times, workload by department and person, and handoff speed. Without logging in it gets `401`.
+3. In the browser: open **Insights** in one window and change a task in another. The numbers update within 15 seconds, without a refresh. On the Handoff page, **Report** opens a printable page with the note and a "Seen" checkbox per task.
+
+*Steps 1 and 2 are covered by `test_extras.py`. The database rule on note length is checked by `constraints_test.sql` checks 62 to 64.*
+
 ## Manual shift-change walkthrough: Room 312
 
 This walks through the proposal's Room 312 story with the real app. Run it at least once before the demo, and again after any change to handoff code.
@@ -330,13 +337,13 @@ This walks through the proposal's Room 312 story with the real app. Run it at le
 | 3 | Add the note "Part arrived, installing at 8 AM." | `POST /tasks/1/comments` | The note appears in the history, with James's name and the time. | 2 |
 | 4 | Create the task "Room 415 TV not turning on": priority low, department Maintenance. | `POST /tasks` | It's created with status open and `created_in_shift` 3. | 1 |
 | 5 | Mark the VIP amenity task (task 6) as completed. | `PUT /tasks/6/status` | Its status is completed. | 2 |
-| 6 | Try to end the shift as James. Then log in as Daniel (Evening supervisor), end it, and start the next shift. | `POST /shifts/3/end`, then `POST /shifts` with `Night` | James gets `403`, because only supervisors end shifts. When Daniel ends it, a handoff is created containing **exactly 3 tasks**: Room 312, the elevator, and Room 415. The VIP amenity task is not included. The next shift is suggested as Night. | 3, 4, 6, 7 |
+| 6 | Try to end the shift as James. Then log in as Daniel (Evening supervisor), end it with the note "Guest in 312 is still in 318 tonight", and start the next shift. | `POST /shifts/3/end`, then `POST /shifts` with `Night` | James gets `403`, because only supervisors end shifts. When Daniel ends it, a handoff is created containing **exactly 3 tasks**: Room 312, the elevator, and Room 415. The VIP amenity task is not included. The next shift is suggested as Night. | 3, 4, 6, 7 |
 
 ### Part 2: Night shift, logged in as Sofia Rossi (Night supervisor)
 
 | # | Do this | API | Expect this | Checks question |
 |---|---|---|---|---|
-| 7 | Open the Tasks page, then the handoff screen. | `GET /handoffs/incoming` | A banner says Evening handed over 3 tasks, and those cards are marked "Handed over". The handoff screen shows the same 3 tasks. | 4, 6 |
+| 7 | Open the Tasks page, then the handoff screen. | `GET /handoffs/incoming` | A banner says Evening handed over 3 tasks, and those cards are marked "Handed over". The handoff screen shows the same 3 tasks, with Daniel's note at the top. | 4, 6 |
 | 8 | Open Room 312 from the handoff. | `GET /tasks/1` | You can see its owner (Marcus), its priority (high), and the 8 AM note from step 3. | 4 |
 | 9 | Compare the handoff with the dashboard. | `GET /tasks?unfinished=true` | Nothing is listed twice, and the handoff has exactly the same tasks as the dashboard. | 6 |
 | 10 | Click "I've reviewed this handoff". | `POST /handoffs/{id}/acknowledge` | The handoff shows it was acknowledged by Sofia, with the time. | 5 |
@@ -348,7 +355,7 @@ This walks through the proposal's Room 312 story with the real app. Run it at le
 |---|---|---|---|---|
 | 12 | Mark Room 312 as completed. | `PUT /tasks/1/status` | Its status is completed, and `completed_at` is filled in. | 2 |
 | 13 | Log in as Sofia and end the Night shift. | `GET /shifts/current` to find its id, then `POST /shifts/{id}/end` | The new handoff contains only the elevator and Room 415. Room 312 is not in it. | 3, 4, 6 |
-| 14 | Look up Room 312's full history. | `GET /tasks/1` | It's completed. Its history runs from creation to completion, and `handoff_ids` lists 2 handoffs: the seed one and the one from step 6. | 3 |
+| 14 | Look up Room 312's full history. | `GET /tasks/1` | It's completed. Its history runs from creation to completion, and `handoff_ids` lists 3 handoffs: the 2 from the seed and the one from step 6. | 3 |
 
 New task, shift and handoff ids depend on what's already in the database, so check them in each response rather than expecting fixed numbers.
 

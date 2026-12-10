@@ -113,6 +113,7 @@ class Handoff(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     acknowledged_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    note: Mapped[str | None] = mapped_column(Text)
 
     from_shift: Mapped[Shift] = relationship(foreign_keys=[from_shift_id])
     to_shift: Mapped[Shift | None] = relationship(foreign_keys=[to_shift_id])

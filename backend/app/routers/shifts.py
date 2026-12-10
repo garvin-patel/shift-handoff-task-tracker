@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, status
 
 from app.deps import CurrentUser, DbSession, Supervisor
-from app.schemas import HandoffOut, ShiftOut, ShiftStart
+from app.schemas import HandoffOut, ShiftEnd, ShiftOut, ShiftStart
 from app.services import shifts as svc
 
 router = APIRouter(prefix="/shifts", tags=["shifts"])
@@ -42,9 +42,12 @@ def start_shift(data: ShiftStart, db: DbSession, user: Supervisor):
 
 
 @router.post("/{shift_id}/end", response_model=HandoffOut)
-def end_shift(shift_id: int, db: DbSession, _: Supervisor):
-    """Supervisor only: end the shift and hand off every unfinished task to the next shift."""
-    return HandoffOut.model_validate(svc.end_shift(db, shift_id))
+def end_shift(shift_id: int, db: DbSession, _: Supervisor, data: ShiftEnd | None = None):
+    """Supervisor only: end the shift and hand off every unfinished task to the next shift.
+
+    The body is optional: `{"note": "..."}` adds a message for the next shift.
+    """
+    return HandoffOut.model_validate(svc.end_shift(db, shift_id, note=data.note if data else None))
 
 
 @router.post("/{shift_id}/handoff", response_model=HandoffOut)

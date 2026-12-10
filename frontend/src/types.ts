@@ -79,6 +79,8 @@ export interface HandoffSummary {
   acknowledged_by_user: UserBrief | null;
   acknowledged_at: string | null;
   task_count: number;
+  // Optional message from the supervisor who ended the shift.
+  note: string | null;
 }
 
 export interface Handoff extends HandoffSummary {
@@ -92,4 +94,31 @@ export interface NewTask {
   priority: Priority;
   assigned_department: string | null;
   assigned_user_id?: number;
+}
+
+export interface TaskBrief {
+  id: number;
+  title: string;
+  priority: Priority;
+  status: Status;
+  created_at: string;
+}
+
+export interface Insights {
+  open: number;
+  in_progress: number;
+  completed: number;
+  unfinished_high: number;
+  unassigned_unfinished: number;
+  completed_last_24h: number;
+  created_last_24h: number;
+  avg_hours_to_complete: number | null;
+  avg_minutes_to_acknowledge: number | null;
+  handoffs_total: number;
+  handoffs_acknowledged: number;
+  oldest_unfinished: TaskBrief[];
+  carried_over: (TaskBrief & { times_handed_over: number })[];
+  by_department: { name: string; count: number }[];
+  by_person: { name: string; count: number }[];
+  recent_handoffs: { id: number; shift_name: string; created_at: string; task_count: number; acknowledged: boolean }[];
 }

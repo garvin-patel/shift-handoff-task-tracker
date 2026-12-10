@@ -64,7 +64,7 @@ The frontend can read the logged-in user's role from `GET /users/me` to hide but
 cd backend && pytest
 ```
 
-There are 47 tests. `tests/test_plan_gaps.py` holds the ones named after test-plan items. Tests use in-memory SQLite by default (one test, `test_4_3_...`, needs Postgres and is skipped there). GitHub Actions runs them on both on every pull request. To run them against real Postgres, point `TEST_DATABASE_URL` at a **throwaway** database. Its schema is dropped and rebuilt from `01_schema.sql` on every test.
+There are 53 tests. `tests/test_plan_gaps.py` holds the ones named after test-plan items, and `tests/test_extras.py` covers handoff notes and Insights. Tests use in-memory SQLite by default (one test, `test_4_3_...`, needs Postgres and is skipped there). GitHub Actions runs them on both on every pull request. To run them against real Postgres, point `TEST_DATABASE_URL` at a **throwaway** database. Its schema is dropped and rebuilt from `01_schema.sql` on every test.
 
 ```bash
 docker compose exec db createdb -U shift shift_handoff_test
@@ -100,12 +100,13 @@ Every endpoint except `/auth/*` and `/health` needs `Authorization: Bearer <toke
 | GET | `/tasks/{id}/events` | Task history |
 | GET | `/shifts`, `/shifts/current`, `/shifts/{id}` | Shifts |
 | POST | `/shifts` | Supervisor only: start a shift `{name}` |
-| POST | `/shifts/{id}/end` | Supervisor only: end the shift and create the handoff |
+| POST | `/shifts/{id}/end` | Supervisor only: end the shift and create the handoff. Optional body `{"note": "..."}` (up to 2000 characters) leaves a message for the next shift. |
 | POST | `/shifts/{id}/handoff` | Supervisor only: preview or prepare the handoff |
 | GET | `/handoffs` | List handoffs (`?acknowledged=`) |
 | GET | `/handoffs/incoming` | Handoff received by the current shift |
 | GET | `/handoffs/{id}` | Handoff with its tasks (current state) |
 | POST | `/handoffs/{id}/acknowledge` | Incoming shift confirms receipt |
+| GET | `/reports/insights` | Live numbers for the Insights page: task counts, tasks handed over 2+ times, workload by department and person, average time to fix and to acknowledge |
 | GET | `/health` | Database check |
 
 Every task change is written to `task_events` with one of these actions: `created`, `assigned`, `department_changed`, `status_changed`, `priority_changed`, `title_changed`, `description_changed`, `comment`.

@@ -41,10 +41,14 @@ VITE_API_URL=http://your-api-host:8000
 | Sign in | `/login` | Email and password login. On the dev server, also one-click demo accounts grouped by shift. |
 | Tasks | `/` | A board with Open / In progress / Done columns, or a list view. Search, department and "My tasks" filters, a banner when a handoff needs review, and quick Start / Mark done / Reopen buttons. **New task** opens a form in a dialog. |
 | Task detail | `/tasks/:id` | Status, assignment, priority, editing, notes, and the full history as readable sentences |
-| Handoff | `/handoff` | Review and acknowledge the incoming handoff, end the shift (supervisors), and the handoff history |
+| Handoff | `/handoff` | Review and acknowledge the incoming handoff (with the previous supervisor's note), end the shift with an optional note (supervisors), and the handoff history |
+| Insights | `/insights` | Live numbers: unfinished work, tasks stuck across shifts, workload by department and person, time to fix and to acknowledge |
+| Handoff report | `/handoffs/:id/report` | A printable page for one handoff, without the sidebar. **Print or save as PDF** uses the browser's print dialog. |
 | Team | `/team` | Staff grouped by usual shift, with the current shift marked. Supervisors can **Add staff member**: name, work email, role, department, usual shift and a temporary password to hand over. |
 
 Everyone can change their own password from the profile menu at the bottom of the sidebar.
+
+**Live updates:** `appData.tsx` re-checks the server every 15 seconds while the tab is visible, and right away when you come back to it. Screens reload their data when its `version` number goes up. The sidebar shows when it last updated.
 
 Buttons follow the roles in [`backend/README.md`](../backend/README.md#roles). For example, only supervisors see "End shift", the assignment and priority dropdowns, and "Reopen". The backend enforces the same rules, so hiding a button is only for convenience.
 

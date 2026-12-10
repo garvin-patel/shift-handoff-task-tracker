@@ -13,7 +13,7 @@ const STATUSES: Status[] = ["open", "in_progress", "completed"];
 export default function TaskDetail() {
   const id = Number(useParams().id);
   const { user, isSupervisor } = useAuth();
-  const { users } = useAppData();
+  const { users, version } = useAppData();
   const toast = useToast();
   const [task, setTask] = useState<Detail | null>(null);
   const [missing, setMissing] = useState(false);
@@ -24,6 +24,10 @@ export default function TaskDetail() {
     [id, toast],
   );
   useEffect(() => { load(); }, [load]);
+  // Live update: pick up teammates' notes and changes, but never while you're editing.
+  useEffect(() => {
+    if (version > 0 && !editing) api.task(id).then(setTask).catch(() => {});
+  }, [version]);
 
   // Runs a change, shows a message, then reloads so the history is up to date. Returns whether it worked.
   async function run(change: () => Promise<unknown>, success: string) {
