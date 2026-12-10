@@ -34,6 +34,22 @@ class Settings(BaseSettings):
     # Comma-separated list of allowed frontend origins.
     cors_origins: str = "http://localhost:3000,http://localhost:5173"
 
+    # Where people open the app. Used to build links in emails (password reset).
+    app_url: str = "http://localhost:3000"
+
+    # Outgoing email. With no SMTP_HOST, emails are only written to the server log.
+    # Docker Compose points this at Mailpit, a local test inbox (http://localhost:8025).
+    # For real email, use your provider's SMTP settings (e.g. SendGrid, Amazon SES, Gmail).
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_starttls: bool = True
+    mail_from: str = "Shift Handoff <no-reply@shifthandoff.app>"
+
+    # How long a "forgot password" link works.
+    password_reset_minutes: int = 60
+
     @model_validator(mode="after")
     def _require_real_jwt_secret(self) -> "Settings":
         """Refuse to start outside development with a guessable JWT secret.

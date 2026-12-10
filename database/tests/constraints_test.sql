@@ -11,9 +11,23 @@ SET client_min_messages = warning;
 
 BEGIN;
 
--- Test fixtures: one user, two ended shifts, one task, and a handoff from shift A to B
--- that already contains the task. Checks below refer to them through fx.
--- The shifts are ended because only one shift may be active, and the seed data already has one.
+-- Test fixtures: one organization, one user, two ended shifts, one task, and a handoff
+-- from shift A to B that already contains the task. Checks below refer to them through fx.
+-- The shifts are ended because only one shift may be active per organization.
+INSERT INTO organizations (name) VALUES ('constraints-test org');
+
+-- Inside this (rolled-back) transaction, rows that don't name an organization go to the
+-- test one. That keeps the checks below short. The real tables have no default.
+DO $$
+DECLARE org INTEGER := (SELECT id FROM organizations WHERE name = 'constraints-test org');
+BEGIN
+  EXECUTE format('ALTER TABLE users    ALTER COLUMN org_id SET DEFAULT %s', org);
+  EXECUTE format('ALTER TABLE shifts   ALTER COLUMN org_id SET DEFAULT %s', org);
+  EXECUTE format('ALTER TABLE tasks    ALTER COLUMN org_id SET DEFAULT %s', org);
+  EXECUTE format('ALTER TABLE handoffs ALTER COLUMN org_id SET DEFAULT %s', org);
+END
+$$;
+
 INSERT INTO users (name, email, password_hash)
 VALUES ('Constraints Test', 'constraints-test@example.com', 'fake_hash_demo_only');
 
@@ -177,7 +191,32 @@ INSERT INTO checks (check_name, expect, stmt) VALUES
   ('empty handoff note rejected', 'check_violation',
      $$UPDATE handoffs SET note = '' WHERE id = (SELECT handoff_id FROM fx)$$),
   ('handoff note over 2000 characters rejected', 'check_violation',
-     $$UPDATE handoffs SET note = repeat('x', 2001) WHERE id = (SELECT handoff_id FROM fx)$$);
+     $$UPDATE handoffs SET note = repeat('x', 2001) WHERE id = (SELECT handoff_id FROM fx)$$),
+
+  -- organizations: every row belongs to one, and each has its own active shift
+  ('valid: two organizations each have an active shift', 'accepted',
+     $$WITH o AS (INSERT INTO organizations (name) VALUES ('Other Hotel') RETURNING id)
+       INSERT INTO shifts (org_id, name) SELECT id, 'Morning' FROM o$$),
+  ('organization with a blank name rejected', 'check_violation',
+     $$INSERT INTO organizations (name) VALUES ('   ')$$),
+  ('user without an organization rejected', 'not_null_violation',
+     $$INSERT INTO users (org_id, name, email, password_hash) VALUES (NULL, 'N', 'noorg@example.com', 'x')$$),
+  ('task in an unknown organization rejected', 'foreign_key_violation',
+     $$INSERT INTO tasks (org_id, title, created_by) VALUES (-1, 't', (SELECT user_id FROM fx))$$),
+  ('shift without an organization rejected', 'not_null_violation',
+     $$INSERT INTO shifts (org_id, name, ended_at) VALUES (NULL, 's', now())$$),
+  ('handoff in an unknown organization rejected', 'foreign_key_violation',
+     $$INSERT INTO handoffs (org_id, from_shift_id) VALUES (-1, (SELECT shift_b FROM fx))$$),
+
+  -- password_reset_tokens
+  ('valid: reset token', 'accepted',
+     $$INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ((SELECT user_id FROM fx), 'h1', now() + interval '1 hour')$$),
+  ('reset token that expires before it is created rejected', 'check_violation',
+     $$INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ((SELECT user_id FROM fx), 'h2', now() - interval '1 minute')$$),
+  ('same reset token twice rejected', 'unique_violation',
+     $$INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ((SELECT user_id FROM fx), 'h3', now() + interval '1 hour'), ((SELECT user_id FROM fx), 'h3', now() + interval '1 hour')$$),
+  ('reset token for an unknown user rejected', 'foreign_key_violation',
+     $$INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (-1, 'h4', now() + interval '1 hour')$$);
 
 -- Run each check and record PASS or FAIL. Every statement is undone right after
 -- it runs (by raising 'undo'), so one check can never affect the next.

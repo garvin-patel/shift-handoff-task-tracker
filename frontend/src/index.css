@@ -600,3 +600,16 @@ textarea { font: inherit; }
   .report { padding: 0; max-width: none; min-height: 0; }
   .report-table tr { break-inside: avoid; }
 }
+
+/* ---------- Sign up, forgot and reset password ---------- */
+.label-row { display: flex; justify-content: space-between; align-items: baseline; }
+.link-sm { font-size: 0.8rem; font-weight: 550; }
+.auth-switch { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); text-align: center; font-size: 0.88rem; }
+.auth-switch span { color: var(--muted); }
+.auth-switch a { font-weight: 600; display: inline-flex; align-items: center; gap: 0.3rem; }
+.auth-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); margin-bottom: 0.9rem; }
+.test-inbox { display: flex; gap: 0.4rem; align-items: flex-start; font-size: 0.82rem; color: var(--ink-2); background: var(--amber-soft); padding: 0.6rem 0.75rem; border-radius: var(--radius-sm); margin: 0 0 1rem; }
+.test-inbox .icon { color: var(--amber); flex-shrink: 0; margin-top: 0.15rem; }
+.field-help-block { display: block; margin: -0.6rem 0 1rem; }
+.form-error a { font-weight: 600; margin-left: 0.25rem; }
+.org-name { margin: -0.4rem 0 0.9rem; padding: 0 0.7rem; font-size: 0.8rem; color: var(--muted); font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

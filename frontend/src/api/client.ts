@@ -1,6 +1,11 @@
 // The only file that talks to the backend. Every request sends the saved login token.
 import type { Handoff, HandoffSummary, Insights, NewTask, NewUser, Priority, Shift, Status, Task, TaskDetail, TaskEvent, User } from "../types";
 
+export interface Session {
+  access_token: string;
+  user: User;
+}
+
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8000";
 const TOKEN_KEY = "token";
 
@@ -28,7 +33,11 @@ function errorMessage(body: unknown, fallback: string): string {
   const detail = (body as { detail?: unknown } | null)?.detail;
   if (typeof detail === "string") return detail;
   // FastAPI validation errors are a list like [{ msg: "Field required", ... }].
-  if (Array.isArray(detail) && detail[0]?.msg) return String(detail[0].msg);
+  if (Array.isArray(detail) && detail[0]?.msg) {
+    const msg = String(detail[0].msg);
+    if (msg.includes("valid email address")) return "That doesn't look like a valid email address.";
+    return msg.replace(/^Value error, /, "");
+  }
   return fallback;
 }
 
@@ -57,7 +66,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   login: (email: string, password: string) =>
-    request<{ access_token: string; user: User }>("POST", "/auth/login", { email, password }),
+    request<Session>("POST", "/auth/login", { email, password }),
+  signup: (data: { organization_name: string; name: string; email: string; password: string }) =>
+    request<Session>("POST", "/auth/signup", data),
+  forgotPassword: (email: string) => request<{ detail: string }>("POST", "/auth/forgot-password", { email }),
+  resetPassword: (token: string, newPassword: string) =>
+    request<Session>("POST", "/auth/reset-password", { token, new_password: newPassword }),
   me: () => request<User>("GET", "/users/me"),
   users: () => request<User[]>("GET", "/users"),
   createUser: (data: NewUser) => request<User>("POST", "/users", data),

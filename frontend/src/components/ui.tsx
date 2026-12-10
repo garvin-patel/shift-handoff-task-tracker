@@ -21,6 +21,7 @@ const ICONS = {
   chevron: "m9 6 6 6-6 6",
   chevronDown: "m6 9 6 6 6-6",
   note: "M5 5h14v10H9l-4 4V5Z",
+  mail: "M4 6h16v12H4zM4 7l8 6 8-6",
   print: "M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7z",
   chart: "M4 20h16M7 16v-5M12 16V7M17 16v-8",
   fire: "M12 21a6 6 0 0 0 6-6c0-4-3-6-4-9-1 2-2 3-4 4 0-2-1-3-2-4-1 3-2 5-2 9a6 6 0 0 0 6 6Z",

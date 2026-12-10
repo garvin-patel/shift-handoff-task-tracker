@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { Avatar, Icon, Logo } from "../components/ui";
 import { SHIFT_HOURS } from "../format";
@@ -61,14 +61,17 @@ export default function Login() {
               placeholder="you@hotel.com" required autoFocus />
           </label>
           <label className="field">
-            <span>Password</span>
+            <span className="label-row">Password <Link to="/forgot-password" className="link-sm">Forgot password?</Link></span>
             <input type="password" autoComplete="current-password" value={password}
               onChange={(e) => setPassword(e.target.value)} required />
           </label>
           {error && <div className="form-error" role="alert"><Icon name="alert" size={16} /> {error}</div>}
           <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
         </form>
-        <p className="login-help">New here? Ask your supervisor to add you. They'll give you a temporary password.</p>
+        <div className="auth-switch">
+          <span>New to Shift Handoff?</span> <Link to="/signup">Create an account for your team</Link>
+        </div>
+        <p className="login-help">Joining a team that already uses it? Ask your supervisor to add you.</p>
       </div>
 
       {(import.meta.env.DEV || import.meta.env.VITE_DEMO_ACCOUNTS === "true") && (

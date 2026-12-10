@@ -38,7 +38,10 @@ VITE_API_URL=http://your-api-host:8000
 
 | Screen | Route | What it does |
 |---|---|---|
-| Sign in | `/login` | Email and password login. On the dev server, also one-click demo accounts grouped by shift. |
+| Sign in | `/login` | Email and password login, with links to **Forgot password?** and **Create an account**. On the dev server, also one-click demo accounts grouped by shift. |
+| Sign up | `/signup` | A new customer: business name, your name, work email and password. Creates the organization with you as its first supervisor, then opens the Team page to add staff. |
+| Forgot password | `/forgot-password` | Asks for the email and sends a reset link. Says the same thing whether or not the account exists. |
+| Reset password | `/reset-password?token=…` | Opened from the email link. Choose a new password, and you're signed in. |
 | Tasks | `/` | A board with Open / In progress / Done columns, or a list view. Search, department and "My tasks" filters, a banner when a handoff needs review, and quick Start / Mark done / Reopen buttons. **New task** opens a form in a dialog. |
 | Task detail | `/tasks/:id` | Status, assignment, priority, editing, notes, and the full history as readable sentences |
 | Handoff | `/handoff` | Review and acknowledge the incoming handoff (with the previous supervisor's note), end the shift with an optional note (supervisors), and the handoff history |

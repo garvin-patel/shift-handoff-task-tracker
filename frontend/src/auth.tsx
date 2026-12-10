@@ -1,12 +1,14 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { api, setUnauthorizedHandler, tokenStore } from "./api/client";
+import { api, setUnauthorizedHandler, tokenStore, type Session } from "./api/client";
 import type { User } from "./types";
 
 interface AuthContextValue {
   user: User | null;
   isSupervisor: boolean;
   login: (email: string, password: string) => Promise<void>;
+  // Saves a session from sign-up or a password reset, which also log you in.
+  startSession: (session: Session) => void;
   logout: () => void;
 }
 
@@ -32,15 +34,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setReady(true));
   }, []);
 
-  const login = async (email: string, password: string) => {
-    const res = await api.login(email, password);
-    tokenStore.set(res.access_token);
-    setUser(res.user);
+  const startSession = (session: Session) => {
+    tokenStore.set(session.access_token);
+    setUser(session.user);
   };
+
+  const login = async (email: string, password: string) => startSession(await api.login(email, password));
 
   if (!ready) return <div className="splash" aria-label="Loading" />;
   return (
-    <AuthContext.Provider value={{ user, isSupervisor: user?.role === "supervisor", login, logout }}>
+    <AuthContext.Provider value={{ user, isSupervisor: user?.role === "supervisor", login, startSession, logout }}>
       {children}
     </AuthContext.Provider>
   );

@@ -39,6 +39,7 @@ def list_tasks(
     """List tasks, highest priority first. `status` can be repeated: ?status=open&status=in_progress"""
     tasks = svc.list_tasks(
         db,
+        user.org_id,
         status=status_,
         priority=priority.value if priority else None,
         assigned_user_id=user.id if mine else assigned_user_id,
@@ -63,8 +64,8 @@ def create_task(data: TaskCreate, db: DbSession, user: CurrentUser):
 
 
 @router.get("/{task_id}", response_model=TaskDetail)
-def get_task(task_id: int, db: DbSession, _: CurrentUser):
-    task = svc.load_task(db, task_id, with_events=True)
+def get_task(task_id: int, db: DbSession, user: CurrentUser):
+    task = svc.load_task(db, user.org_id, task_id, with_events=True)
     return TaskDetail(
         **TaskOut.model_validate(task).model_dump(),
         events=[TaskEventOut.model_validate(e) for e in task.events],
@@ -102,6 +103,6 @@ def add_comment(task_id: int, data: CommentCreate, db: DbSession, user: CurrentU
 
 
 @router.get("/{task_id}/events", response_model=list[TaskEventOut])
-def list_events(task_id: int, db: DbSession, _: CurrentUser):
+def list_events(task_id: int, db: DbSession, user: CurrentUser):
     """Full history of a task (creation, assignments, status changes, comments...)."""
-    return [TaskEventOut.model_validate(e) for e in svc.list_events(db, task_id)]
+    return [TaskEventOut.model_validate(e) for e in svc.list_events(db, user.org_id, task_id)]

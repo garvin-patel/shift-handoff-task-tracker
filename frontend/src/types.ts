@@ -16,6 +16,8 @@ export interface User extends UserBrief {
   role: Role;
   usual_shift: ShiftName | null;
   created_at: string;
+  org_id: number;
+  organization_name: string;
 }
 
 export interface NewUser {

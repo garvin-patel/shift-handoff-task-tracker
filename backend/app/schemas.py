@@ -57,6 +57,8 @@ class UserOut(ORMModel):
     department: str | None
     usual_shift: str | None
     created_at: datetime
+    org_id: int
+    organization_name: str
 
 
 class RegisterRequest(BaseModel):
@@ -77,6 +79,35 @@ class UserCreate(RegisterRequest):
 
 class PasswordChange(BaseModel):
     current_password: str
+    new_password: str = Field(min_length=8)
+
+    _new_password = field_validator("new_password")(_check_password)
+
+
+class SignupRequest(BaseModel):
+    """A new customer: creates their organization and its first supervisor account."""
+
+    organization_name: str = Field(min_length=1, max_length=100, examples=["Grand Harbor Hotel"])
+    name: str = Field(min_length=1, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=8)
+
+    _password = field_validator("password")(_check_password)
+
+    @field_validator("organization_name", "name")
+    @classmethod
+    def not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Can't be blank")
+        return v.strip()
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
     new_password: str = Field(min_length=8)
 
     _new_password = field_validator("new_password")(_check_password)

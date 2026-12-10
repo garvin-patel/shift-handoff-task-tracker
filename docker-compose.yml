@@ -23,11 +23,25 @@ services:
     environment:
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
+      # Email goes to the local Mailpit inbox unless .env names a real SMTP server.
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # A local test inbox: catches every email the app sends. Open http://localhost:8025 to read them.
+  # Nothing reaches real inboxes. For real email, set SMTP_* in .env (see .env.example).
+  mailpit:
+    image: axllent/mailpit:v1.21
+    container_name: shift_handoff_mail
+    ports:
+      - "8025:8025"
 
   web:
     build:

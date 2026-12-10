@@ -8,15 +8,15 @@ Everything is built and every test passes (Dec 10 2026).
 
 | Coverage | Tests | Meaning |
 |---|---|---|
-| ✅ | 31 | An automated test checks this. |
-| 🧑 | 7 | Manual, checked in the browser. All 7 passed on Dec 10 2026. |
+| ✅ | 35 | An automated test checks this. |
+| 🧑 | 8 | Manual, checked in the browser. All 8 passed on Dec 10 2026. |
 
 There are no partly covered (🟡) or untested (⬜) items left. The 9 earlier gaps are now covered by [`backend/tests/test_plan_gaps.py`](../backend/tests/test_plan_gaps.py), where each test is named after its item (for example `test_4_3_...`).
 
 **Where the automated tests are:**
-- [`backend/tests/`](../backend/tests/) has 53 pytest tests. They send real requests through the API (using FastAPI's `TestClient`) and check what comes back. So one test usually covers both a "unit" item and an "integration" item below.
-- [`database/tests/constraints_test.sql`](../database/tests/constraints_test.sql) has 64 checks that the database enforces its rules.
-- **GitHub Actions** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs all of them on every pull request: pytest on SQLite and on Postgres, the 64 database checks, the frontend type-check, lint and build, and the Docker image builds. A pull request with a red check shouldn't be merged.
+- [`backend/tests/`](../backend/tests/) has 60 pytest tests. They send real requests through the API (using FastAPI's `TestClient`) and check what comes back. So one test usually covers both a "unit" item and an "integration" item below.
+- [`database/tests/constraints_test.sql`](../database/tests/constraints_test.sql) has 74 checks that the database enforces its rules.
+- **GitHub Actions** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs all of them on every pull request: pytest on SQLite and on Postgres, the 74 database checks, the frontend type-check, lint and build, and the Docker image builds. A pull request with a red check shouldn't be merged.
 
 **Walkthrough dry run, Oct 29 2026:** all 14 steps of the [Room 312 walkthrough](#manual-shift-change-walkthrough-room-312) passed. They were run through the API on a temporary copy of the seed data, since there was no frontend yet.
 
@@ -304,6 +304,41 @@ The proposal's user stories give supervisors the job of assigning tasks. These t
 
 *Steps 1 and 2 are covered by `test_extras.py`. The database rule on note length is checked by `constraints_test.sql` checks 62 to 64.*
 
+## 8. Can a new customer sign up, add staff, and recover a forgotten password?
+
+**8.1 Sign-up creates a separate organization** (integration, Garvin) ✅
+1. Sign up "Grand Harbor Hotel" with `POST /auth/signup`. Expect `201`, a supervisor account, and a login token.
+2. Signing up again with the same email (any capitalization) gets `409`. A blank business name, a short password or a bad email gets `422`.
+
+*Covered by `test_signup_creates_organization_and_first_supervisor` and `test_signup_validation`.*
+
+**8.2 The new supervisor adds staff who can sign in** (integration, Garvin) ✅
+
+*Covered by `test_new_organization_adds_staff_who_can_sign_in`.*
+
+**8.3 Organizations never see each other's data** (integration, Garvin) ✅
+1. Sign up two organizations. Both can run a shift at the same time.
+2. The second gets `404` for the first one's tasks, events, shifts, handoffs and users, and can't assign the first one's staff. Lists, the handoff and Insights include only their own rows.
+
+*Covered by `test_organizations_are_kept_apart`. The database side is covered by `constraints_test.sql` checks 65 to 70.*
+
+**8.4 Forgot password** (integration, Garvin) ✅
+1. `POST /auth/forgot-password` emails a link. The answer is identical for an email with no account, and no email is sent.
+2. The link sets a new password and logs in. Afterwards the old password gets `401` and the new one works.
+3. A used, expired, replaced or made-up link gets `400`.
+
+*Covered by the three `test_forgot_password_*` and `test_reset_*` tests. Database rules: checks 71 to 74.*
+
+**8.5 The whole flow in the browser** (manual, Garvin) 🧑
+
+*Passed Dec 10 2026:*
+1. Signed up "Lakeside Inn"; the board was empty, with none of Grand Harbor's tasks.
+2. Added Nina from the Team page.
+3. Signing in as Nina with a wrong password showed "Incorrect email or password".
+4. Clicked **Forgot password?**; the email arrived in Mailpit (http://localhost:8025).
+5. Opened the link and set a new password; Nina was signed in.
+6. The old password and the used link were then refused.
+
 ## Manual shift-change walkthrough: Room 312
 
 This walks through the proposal's Room 312 story with the real app. Run it at least once before the demo, and again after any change to handoff code.
@@ -405,7 +440,8 @@ The backend answered our earlier open questions. These are the current behaviors
 | Can a completed task be reopened? | **Yes, but only by a supervisor.** Setting the status back to `open` or `in_progress` clears `completed_at` and adds a `status_changed` event. |
 | Who can acknowledge a handoff? | **Any logged-in user, once the next shift has started, and only once.** A second acknowledgment gets `409`. |
 | What happens if someone ends a shift that's already ended? | **`409` "already ended".** No second handoff is created. |
-| Who can create accounts? | **Supervisors only**, with **Add staff member** on the Team page (`POST /users`). They set a temporary password, and the person changes it from their profile menu. Self-registration is turned off. |
+| Who can create accounts? | **New customers sign up** at `/signup`, which creates their organization with them as its first supervisor. **Staff are added by a supervisor** with **Add staff member** on the Team page (`POST /users`), with a temporary password they change from their profile menu. Nobody can sign up into an existing organization by themselves. |
+| How does someone get back in after forgetting their password? | **A one-time link by email** (`/forgot-password`), valid for an hour. The answer never reveals whether an email has an account. |
 | Who can start and end shifts? | **Supervisors only.** |
 | What else is supervisor-only? | Assigning a person to a task, changing priority after creation, and editing other people's tasks. The full list is in [`backend/README.md`](../backend/README.md#roles). |
 

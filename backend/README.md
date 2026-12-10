@@ -64,7 +64,7 @@ The frontend can read the logged-in user's role from `GET /users/me` to hide but
 cd backend && pytest
 ```
 
-There are 53 tests. `tests/test_plan_gaps.py` holds the ones named after test-plan items, and `tests/test_extras.py` covers handoff notes and Insights. Tests use in-memory SQLite by default (one test, `test_4_3_...`, needs Postgres and is skipped there). GitHub Actions runs them on both on every pull request. To run them against real Postgres, point `TEST_DATABASE_URL` at a **throwaway** database. Its schema is dropped and rebuilt from `01_schema.sql` on every test.
+There are 60 tests. `tests/test_accounts.py` covers sign-up, keeping organizations apart, and password reset. `tests/test_plan_gaps.py` holds the ones named after test-plan items, and `tests/test_extras.py` covers handoff notes and Insights. Tests use in-memory SQLite by default (one test, `test_4_3_...`, needs Postgres and is skipped there). GitHub Actions runs them on both on every pull request. To run them against real Postgres, point `TEST_DATABASE_URL` at a **throwaway** database. Its schema is dropped and rebuilt from `01_schema.sql` on every test.
 
 ```bash
 docker compose exec db createdb -U shift shift_handoff_test
@@ -83,9 +83,14 @@ TEST_DATABASE_URL=postgresql+psycopg://shift:<password>@localhost:5432/shift_han
 
 Every endpoint except `/auth/*` and `/health` needs `Authorization: Bearer <token>`.
 
+**Each organization only sees its own data.** Every query is filtered by the logged-in user's `org_id`. Asking for another organization's task, shift, handoff or user returns `404`, the same as if it didn't exist.
+
 | Method | Path | Purpose |
 |---|---|---|
+| POST | `/auth/signup` | A new customer signs up `{organization_name, name, email, password}`: creates the organization and its first supervisor, and logs them in |
 | POST | `/auth/login` | JSON login, returns `{access_token, user}` |
+| POST | `/auth/forgot-password` | `{email}`: emails a one-time reset link (valid for an hour). Always answers `202` the same way, so it can't be used to find out who has an account. |
+| POST | `/auth/reset-password` | `{token, new_password}` from the email link. Sets the password, uses up the link, and logs in. `400` if the link is wrong, used or expired. |
 | POST | `/auth/token` | Form login (used by Swagger) |
 | GET | `/users/me`, `/users`, `/users/{id}` | Current user; list users (`?department=`, `?role=`) |
 | POST | `/users` | Supervisor only: add a staff member `{name, email, password, role, department, usual_shift}`. The password is a temporary one to hand over. |
