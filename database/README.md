@@ -242,6 +242,34 @@ docker exec -i shift_handoff_db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_
 
 Every line should say `PASS`. The tests don't change any data.
 
+## Showing the database
+
+**In the browser (easiest):** open **http://localhost:8080** (Adminer, started by `docker compose up`). Sign in with:
+
+| Field | Value |
+|---|---|
+| System | PostgreSQL |
+| Server | `db` |
+| Username, Password, Database | `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` from your `.env` |
+
+Click a table to see its columns, keys and rows. Click **SQL command** to run a query. Adminer only listens on `127.0.0.1`, so nobody else on the network or on a public link can reach it.
+
+**Ready-made queries:** [`demo/presentation_queries.sql`](demo/presentation_queries.sql) has queries that tell the story:
+1. the 10 tables and their row counts
+2. passwords stored only as hashes
+3. tasks joined with who they're assigned to
+4. Room 312's full history
+5. each handoff and its tasks
+6. three statements the database refuses
+
+Paste them into Adminer's **SQL command**, or run them in the terminal:
+
+```bash
+docker exec -it shift_handoff_db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+**The diagram:** the [How they connect](#how-they-connect) section above is drawn by GitHub when you open this file there.
+
 ## Demo data
 
 | Table | What's in it |
@@ -254,7 +282,7 @@ Every line should say `PASS`. The tests don't change any data.
 | `tasks` | 8 hotel tasks, each with a location, including "Room 312 AC broken" (overdue) and the VIP amenity (due at 7 PM). Tasks 7 and 8 were created by the Evening and Morning routines. |
 | `handoffs` | 2 handoffs, each with a note: Evening → Morning (3 tasks) and Morning → the current Evening (Room 312 and the elevator). Both are acknowledged. Room 312 and the elevator appear in both, so the Insights page lists them as stuck across shifts. |
 
-**Logging in:** every demo user's password is `password123`, for example `maria.lopez@example.com` / `password123`. The sign-in page shows two of them (Daniel and James) as one-click buttons. This works right after a reset, with nothing else to run. The password is public in this repo, so use this seed for local demos only, never for a deployed database.
+**Logging in:** every demo user's password is `password123`, for example `maria.lopez@example.com` / `password123`. The sign-in page shows Daniel's login, with a one-click button. This works right after a reset, with nothing else to run. The password is public in this repo, so use this seed for local demos only, never for a deployed database.
 
 **Times move with the reset.** All demo times are relative to when the database was created, so the story always looks recent: Room 312 was reported "yesterday evening", and the current shift started 1 hour ago. To make the times fresh again, reset the database. The clock times won't always match the shift names. For example, if you reset at 10 AM, the current "Evening" shift starts at 9 AM.
 

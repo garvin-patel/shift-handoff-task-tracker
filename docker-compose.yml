@@ -43,6 +43,20 @@ services:
     ports:
       - "8025:8025"
 
+  # A web page for looking at the database: http://localhost:8080
+  # Sign in with System "PostgreSQL", Server "db", and the user, password and database from .env.
+  # Only reachable from this computer (127.0.0.1), never from the network or a public link.
+  adminer:
+    image: adminer:4
+    container_name: shift_handoff_adminer
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
   web:
     build:
       context: ./frontend
